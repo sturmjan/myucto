@@ -345,6 +345,15 @@ final class IsdocExporter
             $root->appendChild($contractRefs);
         }
 
+        // Místo dodání (ISDOC 6.0.2 Delivery/Party; pořadí podle schématu až za ContractReferences):
+        // dodací adresa vybraná na dokladu, u vystaveného dokladu snapshot z vystavení.
+        $delivery = $invoice['delivery_address'] ?? null;
+        if (is_array($delivery) && $delivery !== []) {
+            $deliveryEl = $dom->createElementNS(self::NS, 'Delivery');
+            $deliveryEl->appendChild($this->buildParty($dom, self::deliveryParty($delivery, $client)));
+            $root->appendChild($deliveryEl);
+        }
+
         // Invoice lines
         $lines = $dom->createElementNS(self::NS, 'InvoiceLines');
         foreach ($lineItems as $i => $item) {
@@ -629,8 +638,11 @@ final class IsdocExporter
             $partyEl->appendChild($reg);
         }
 
-        if (!empty($party['email']) || !empty($party['phone']) || !empty($party['main_email'])) {
+        if (!empty($party['contact_name']) || !empty($party['email']) || !empty($party['phone']) || !empty($party['main_email'])) {
             $contact = $dom->createElementNS(self::NS, 'Contact');
+            if (!empty($party['contact_name'])) {
+                $this->el($dom, $contact, 'Name', (string) $party['contact_name']);
+            }
             if (!empty($party['phone'])) {
                 $this->el($dom, $contact, 'Telephone', (string) $party['phone']);
             }
@@ -642,6 +654,34 @@ final class IsdocExporter
         }
 
         return $partyEl;
+    }
+
+    /**
+     * Strana místa dodání z dodací adresy dokladu. Schéma chce subjekt s IČO, názvem a adresou: IČO
+     * přebírá od odběratele, název je příjemce adresy (jinak odběratel) s označením adresy v závorce
+     * (např. název stavby), aby ho příjemce viděl i v účetním programu.
+     *
+     * @param array<string,mixed> $delivery snímek dodací adresy
+     * @param array<string,mixed> $client odběratel dokladu
+     * @return array<string,mixed>
+     */
+    private static function deliveryParty(array $delivery, array $client): array
+    {
+        $recipient = trim((string) ($delivery['recipient_name'] ?? ''));
+        $name = $recipient !== '' ? $recipient : trim((string) ($client['company_name'] ?? ''));
+        $label = trim((string) ($delivery['label'] ?? ''));
+        return [
+            'ic'              => $client['ic'] ?? '',
+            'company_name'    => $label === '' ? $name : ($name === '' ? $label : "{$name} ({$label})"),
+            'street'          => (string) ($delivery['street'] ?? ''),
+            'city'            => (string) ($delivery['city'] ?? ''),
+            'zip'             => (string) ($delivery['zip'] ?? ''),
+            'country_iso2'    => (string) ($delivery['country_iso2'] ?? 'CZ'),
+            'country_name_cs' => $delivery['country_name_cs'] ?? null,
+            'contact_name'    => $delivery['contact_name'] ?? null,
+            'phone'           => $delivery['phone'] ?? null,
+            'email'           => $delivery['email'] ?? null,
+        ];
     }
 
     private function resolveSupplier(array $invoice): array
