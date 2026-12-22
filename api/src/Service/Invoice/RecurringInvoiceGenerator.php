@@ -546,6 +546,8 @@ final class RecurringInvoiceGenerator
             ]);
             $newId = (int) $pdo->lastInsertId();
             InvoiceTexts::carryDescription($this->db, $newId, ['invoice_description' => $invoiceDescription]);
+            // Dodací adresa šablony (2529); archivovaná se do nového dokladu nepřenáší.
+            InvoiceDeliveryAddress::carry($this->db, $newId, $template, activeOnly: true);
 
             // Description sync — M/YYYY v popisu se synchronizuje k DUZP (tax_date)
             // pokud existuje, jinak k issue_date (proforma). Flag increment_month_in_descriptions
@@ -820,6 +822,7 @@ final class RecurringInvoiceGenerator
                 throw new \RuntimeException('Faktura byla mezitím změněna.');
             }
             $this->varsymbol->recordSeries($invoiceId, $invoice, $usedSeriesId);
+            $this->snapshots->storeDeliverySnapshot($invoiceId);
             InvoiceWebhookEvents::publish($pdo, $invoiceId, InvoiceWebhookEvents::ISSUED);
             // I dříve otevřený koncept může mít platby; PDF/statistiky obnoví stávající tok po commitu.
             $this->payments->recompute($invoiceId, refreshOutputs: false);

@@ -95,6 +95,7 @@ final class UpdateInvoiceAction
         private readonly \MyInvoice\Service\Invoice\CreditNoteLimit $creditNoteLimit,
         private readonly \MyInvoice\Service\Invoice\RecyclingFeeLines $recyclingFees,
         private readonly \MyInvoice\Service\Renumber\PaymentLineTexts $paymentTexts,
+        private readonly \MyInvoice\Repository\ClientDeliveryAddressRepository $deliveryAddresses,
     ) {}
 
     /**
@@ -427,6 +428,22 @@ final class UpdateInvoiceAction
         );
         if ($badRefs !== []) {
             return Json::error($response, 'invalid_reference', TenantReferenceGuard::message($badRefs), 400);
+        }
+
+        // Dodací adresa (2529) musí patřit odběrateli dokladu; už uložená volba projde i archivovaná.
+        // Bez klíče se adresa nemění, změna odběratele ji ruší (InvoiceRepository::updateDraft).
+        if (array_key_exists('delivery_address_id', $body)) {
+            $sameClient = (int) ($body['client_id'] ?? $existing['client_id']) === (int) $existing['client_id'];
+            try {
+                $this->deliveryAddresses->usableId(
+                    $body['delivery_address_id'],
+                    (int) ($body['client_id'] ?? $existing['client_id']),
+                    SupplierGuard::currentId($request),
+                    $sameClient && ($existing['delivery_address_id'] ?? null) !== null ? (int) $existing['delivery_address_id'] : null,
+                );
+            } catch (\DomainException $e) {
+                return Json::error($response, 'invalid_delivery_address', $e->getMessage(), 422);
+            }
         }
 
         // Cenová hladina dokladu (1880): stejné pravidlo jako hladina na kartě odběratele,
@@ -1167,7 +1184,7 @@ final class UpdateInvoiceAction
             'invoice_type', 'payment_method', 'rounding_mode', 'supplier_order_number', 'invoice_description', 'internal_note', 'note_above_items', 'note_below_items',
             'discount_percent', 'advance_paid_amount', 'reverse_charge',
             'prices_include_vat', 'vat_classification_code', 'income_tax_exempt', 'language',
-            'is_simplified', 'hide_customer_on_pdf', 'price_level_id',
+            'is_simplified', 'hide_customer_on_pdf', 'price_level_id', 'delivery_address_id',
             'exchange_rate', 'exchange_rate_date',
             'retention_mode', 'retention_percent', 'retention_amount', 'retention_due_date', 'retention_note',
         ];

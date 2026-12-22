@@ -425,6 +425,8 @@ final class IssueInvoiceAction
                 return Json::error($response, 'race_condition', 'Faktura byla mezitím změněna.', 409);
             }
             $this->varsymbol->recordSeries($id, $invoice, $usedSeriesId);
+            // Dodací adresa se zmrazí stejně jako snapshot odběratele (zapsaný v UPDATE výše).
+            $this->snapshots->storeDeliverySnapshot($id);
             InvoiceWebhookEvents::publish($pdo, $id, InvoiceWebhookEvents::ISSUED);
             if ($autoPaid && $invoice['invoice_type'] === 'invoice') {
                 InvoiceWebhookEvents::publish($pdo, $id, InvoiceWebhookEvents::PAID, InvoiceWebhookEvents::ADVANCE);

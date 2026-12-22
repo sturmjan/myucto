@@ -97,6 +97,8 @@ final class InvoiceCreditNoteDraft
             $creditNoteId = (int) $pdo->lastInsertId();
             // Popis faktury (#522): dobropis v seznamu ukazuje, k čemu patří.
             InvoiceTexts::carryDescription($this->db, $creditNoteId, $invoice);
+            // Dodací adresa (2529): dobropis opravuje doklad s touto adresou.
+            InvoiceDeliveryAddress::carry($this->db, $creditNoteId, $invoice, withSnapshot: true);
 
             // Drobný zákazník bez adresy (#310): dobropis k zjednodušenému dokladu vzniká
             // rovnou jako zjednodušený opravný daňový doklad (§ 45 odst. 2 ZDPH), jinou

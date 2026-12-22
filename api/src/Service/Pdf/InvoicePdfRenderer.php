@@ -1438,6 +1438,9 @@ final class InvoicePdfRenderer
             'UPDATE invoices SET supplier_snapshot = ?, client_snapshot = ?, bank_snapshot = ? WHERE id = ?'
         )->execute([$supplierJson, $clientJson, $bankJson, (int) $invoice['id']]);
 
+        // Dodací adresa se přestaví spolu s odběratelem (stejná pravidla, i hláška v UI o přepisu snapshotů).
+        $this->snapshots->storeDeliverySnapshot((int) $invoice['id']);
+
         $invoice['supplier_snapshot'] = $supplierJson;
         $invoice['client_snapshot']   = $clientJson;
         $invoice['bank_snapshot']     = $bankJson;

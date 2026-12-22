@@ -50,6 +50,44 @@ final class SnapshotBuilder
         return $this->clientSnapshot($clientId);
     }
 
+    /**
+     * Zapíše snapshot dodací adresy dokladu (`delivery_snapshot`) z aktuálních údajů adresy.
+     * Volá se při vystavení dokladu (spolu s client_snapshot) a při přestavbě snapshotů
+     * upraveného vystaveného dokladu. Doklad bez dodací adresy snapshot nemá (null smaže
+     * i snapshot přenesený z jiného dokladu). Přestavba snapshotů upraveného vystaveného dokladu
+     * přepisuje i snapshot dodací adresy, stejně jako snapshot odběratele.
+     */
+    public function storeDeliverySnapshot(int $invoiceId): void
+    {
+        if (!InvoiceDeliveryAddress::supported($this->db)) {
+            return;
+        }
+        $pdo = $this->db->pdo();
+        $stmt = $pdo->prepare('SELECT delivery_address_id FROM invoices WHERE id = ?');
+        $stmt->execute([$invoiceId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            return;
+        }
+        $addressId = $row['delivery_address_id'] !== null ? (int) $row['delivery_address_id'] : null;
+        $snapshot = null;
+        if ($addressId !== null) {
+            $addr = $pdo->prepare(
+                'SELECT a.*, co.name_cs AS country_name_cs, co.name_en AS country_name_en
+                   FROM client_delivery_addresses a
+              LEFT JOIN countries co ON co.iso2 = a.country_iso2
+                  WHERE a.id = ?'
+            );
+            $addr->execute([$addressId]);
+            $address = $addr->fetch(PDO::FETCH_ASSOC);
+            $snapshot = $address === false ? null : \MyInvoice\Repository\ClientDeliveryAddressRepository::snapshot($address);
+        }
+        $pdo->prepare('UPDATE invoices SET delivery_snapshot = ? WHERE id = ?')->execute([
+            $snapshot !== null ? json_encode($snapshot, JSON_UNESCAPED_UNICODE) : null,
+            $invoiceId,
+        ]);
+    }
+
     private function clientSnapshot(int $clientId): array
     {
         $stmt = $this->db->pdo()->prepare(

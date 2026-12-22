@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyInvoice\Repository;
 
 use MyInvoice\Infrastructure\Database\Connection;
+use MyInvoice\Service\Invoice\InvoiceDeliveryAddress;
 use MyInvoice\Service\Invoice\InvoiceItemKind;
 use MyInvoice\Service\Invoice\InvoiceTexts;
 use MyInvoice\Service\Invoice\PeriodicityCalculator;
@@ -607,7 +608,40 @@ final class RecurringTemplateRepository
             $pdo->prepare('UPDATE recurring_invoice_templates SET invoice_description = ? WHERE id = ?')
                 ->execute([InvoiceTexts::description($data['invoice_description']), $id]);
         }
+        $this->saveDeliveryAddress($id, (int) $data['client_id'], (int) $data['supplier_id'], $data, null, null);
         return $id;
+    }
+
+    /**
+     * Dodací adresa šablony (migrace 2529): zapisuje se jen s klíčem v těle, patří odběrateli
+     * šablony; změna odběratele bez nové volby ji ruší. Stejně jako u dokladu ji ověřuje i Action (422).
+     *
+     * @param array<string,mixed> $data
+     * @throws \InvalidArgumentException
+     */
+    private function saveDeliveryAddress(int $id, int $clientId, int $supplierId, array $data, ?int $previousClientId, ?int $currentAddressId): void
+    {
+        if (!InvoiceDeliveryAddress::supported($this->db) || !$this->db->hasColumn('recurring_invoice_templates', 'delivery_address_id')) {
+            return;
+        }
+        $clientChanged = $previousClientId !== null && $previousClientId !== $clientId;
+        if (!array_key_exists('delivery_address_id', $data)) {
+            if ($clientChanged && $currentAddressId !== null) {
+                $this->db->pdo()->prepare('UPDATE recurring_invoice_templates SET delivery_address_id = NULL WHERE id = ?')->execute([$id]);
+            }
+            return;
+        }
+        try {
+            // Šablona smí nést i archivovanou adresu (generátor ji do nových dokladů nepřenese),
+            // takže úprava šablony s dřív zvolenou adresou nesmí spadnout.
+            $requested = is_numeric($data['delivery_address_id']) ? (int) $data['delivery_address_id'] : null;
+            $addressId = ClientDeliveryAddressRepository::assertUsable(
+                $this->db->pdo(), $data['delivery_address_id'], $clientId, $supplierId, $requested,
+            );
+        } catch (\DomainException $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+        $this->db->pdo()->prepare('UPDATE recurring_invoice_templates SET delivery_address_id = ? WHERE id = ?')->execute([$addressId, $id]);
     }
 
     /** Popis faktury ve šabloně (migrace 2479, #522); guard pro instalace pozadu s migrací. */
@@ -647,7 +681,9 @@ final class RecurringTemplateRepository
         //    bez posunu cyklu. Tím se např. změna „20. v měsíci" → „konec měsíce"
         //    projeví hned na nejbližším vystavení (20.6. → 30.6.), ne až o cyklus dál.
         $cur = $this->db->pdo()->prepare(
-            'SELECT last_run_date, next_run_date, anchor_date, day_of_month, end_of_month, supplier_id, branding_profile_id FROM recurring_invoice_templates WHERE id = ?'
+            'SELECT last_run_date, next_run_date, anchor_date, day_of_month, end_of_month, supplier_id, branding_profile_id, client_id'
+            . ($this->db->hasColumn('recurring_invoice_templates', 'delivery_address_id') ? ', delivery_address_id' : '')
+            . ' FROM recurring_invoice_templates WHERE id = ?'
         );
         $cur->execute([$id]);
         $existing = $cur->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -719,6 +755,14 @@ final class RecurringTemplateRepository
             ...($hasDescription ? [InvoiceTexts::description($data['invoice_description'])] : []),
             $id,
         ]);
+        $this->saveDeliveryAddress(
+            $id,
+            (int) $data['client_id'],
+            (int) ($existing['supplier_id'] ?? $data['supplier_id'] ?? 0),
+            $data,
+            isset($existing['client_id']) ? (int) $existing['client_id'] : null,
+            ($existing['delivery_address_id'] ?? null) !== null ? (int) $existing['delivery_address_id'] : null,
+        );
     }
 
     /** @param array<int,array<string,mixed>>|null $items null = položky šablony ponechat */

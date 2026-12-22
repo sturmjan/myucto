@@ -5739,6 +5739,134 @@ paths:
         '200': { description: Účet deaktivován }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/v1/clients/{id}/delivery-addresses:
+    parameters:
+      - $ref: '#/components/parameters/SupplierIdHeader'
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [Clients]
+      summary: Dodací adresy odběratele
+      description: |
+        Aktivní dodací adresy odběratele, výchozí první. Adresa slouží k výběru na dokladu
+        (`delivery_address_id`) a tiskne se na PDF. Archivované adresy vrací `include_archived=1`.
+      parameters:
+        - in: query
+          name: include_archived
+          required: false
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Seznam adres (nejdřív aktivní, výchozí první, pak archivované)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClientDeliveryAddress' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Clients]
+      summary: Přidá dodací adresu odběratele
+      description: Nejvýš 50 aktivních adres na odběratele. `is_default: true` zruší výchozí příznak ostatním adresám.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientDeliveryAddressInput' }
+      responses:
+        '201':
+          description: Adresa založena
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientDeliveryAddress' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Neplatná adresa (chybí označení, neplatný e-mail nebo země, překročený limit); kód `invalid_delivery_address`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/clients/{id}/delivery-addresses/{addressId}:
+    parameters:
+      - $ref: '#/components/parameters/SupplierIdHeader'
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+      - in: path
+        name: addressId
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [Clients]
+      summary: Detail dodací adresy odběratele
+      responses:
+        '200':
+          description: Adresa (i archivovaná)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientDeliveryAddress' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Clients]
+      summary: Upraví dodací adresu odběratele
+      description: Částečná aktualizace, vynechaný klíč zůstane beze změny. Archivovanou adresu nelze upravit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientDeliveryAddressInput' }
+      responses:
+        '200':
+          description: Upravená adresa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientDeliveryAddress' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Neplatná adresa; kód `invalid_delivery_address`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Clients]
+      summary: Archivuje dodací adresu odběratele
+      description: Adresa se nemaže, protože ji odkazují staré doklady. Archivovaná adresa se nenabízí na nových dokladech.
+      responses:
+        '200':
+          description: Adresa archivována
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  archived: { type: boolean }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/clients/{id}/delivery-addresses/{addressId}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/SupplierIdHeader'
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+      - in: path
+        name: addressId
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      tags: [Clients]
+      summary: Obnoví archivovanou dodací adresu odběratele
+      responses:
+        '200':
+          description: Obnovená adresa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientDeliveryAddress' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/v1/clients/{id}/unarchive:
     parameters:
       - $ref: '#/components/parameters/SupplierIdHeader'
@@ -62074,6 +62202,63 @@ components:
         first_seen_at: { type: string, format: date-time, readOnly: true }
         last_seen_at: { type: string, format: date-time, readOnly: true }
 
+    ClientDeliveryAddress:
+      type: object
+      description: "Dodací adresa odběratele (např. stavba), volitelně s vlastním kontaktem. Archivace místo mazání, protože ji odkazují staré doklady."
+      required: [id, client_id, label, country_iso2, is_default, sort_order]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        client_id: { type: integer, format: int64, readOnly: true }
+        label: { type: string, maxLength: 120, description: "Označení adresy (např. název stavby), povinné." }
+        recipient_name: { type: [string, "null"], maxLength: 190, description: "Příjemce; prázdné = na dokladu se použije název odběratele." }
+        street: { type: [string, "null"], maxLength: 190 }
+        city: { type: [string, "null"], maxLength: 120 }
+        zip: { type: [string, "null"], maxLength: 10 }
+        country_iso2: { type: string, minLength: 2, maxLength: 2, example: CZ, description: "Kód země ISO 3166-1 alfa-2; výchozí je země odběratele." }
+        contact_name: { type: [string, "null"], maxLength: 120 }
+        phone: { type: [string, "null"], maxLength: 40 }
+        email: { type: [string, "null"], maxLength: 190, format: email }
+        note: { type: [string, "null"], maxLength: 1000, description: "Interní poznámka, na doklad se netiskne." }
+        is_default: { type: boolean, description: "Výchozí adresa odběratele (nejvýše jedna aktivní), předvybírá se na novém dokladu." }
+        sort_order: { type: integer }
+        archived_at: { type: [string, "null"], format: date-time, readOnly: true, description: "Archivace; null = aktivní adresa." }
+        created_at: { type: string, format: date-time, readOnly: true }
+        updated_at: { type: string, format: date-time, readOnly: true }
+
+    ClientDeliveryAddressInput:
+      type: object
+      description: "Vstup dodací adresy. Povinné je označení a alespoň ulice nebo město; při úpravě se vynechaný klíč zachová."
+      properties:
+        label: { type: string, maxLength: 120 }
+        recipient_name: { type: [string, "null"], maxLength: 190 }
+        street: { type: [string, "null"], maxLength: 190 }
+        city: { type: [string, "null"], maxLength: 120 }
+        zip: { type: [string, "null"], maxLength: 10 }
+        country_iso2: { type: [string, "null"], minLength: 2, maxLength: 2, description: "Prázdné = země odběratele." }
+        contact_name: { type: [string, "null"], maxLength: 120 }
+        phone: { type: [string, "null"], maxLength: 40 }
+        email: { type: [string, "null"], maxLength: 190, format: email }
+        note: { type: [string, "null"], maxLength: 1000 }
+        is_default: { type: boolean }
+        sort_order: { type: integer, minimum: 0, description: "Pořadí; platí jen při úpravě, nová adresa jde na konec." }
+
+    DocumentDeliveryAddress:
+      type: object
+      description: "Dodací adresa na dokladu. U konceptu živé údaje adresy, u vystaveného dokladu snapshot z okamžiku vystavení (pozdější úprava adresy doklad nezmění). Bez interní poznámky."
+      properties:
+        id: { type: integer, format: int64, description: "ID adresy odběratele, ze které údaje pocházejí." }
+        label: { type: string }
+        recipient_name: { type: [string, "null"] }
+        street: { type: [string, "null"] }
+        city: { type: [string, "null"] }
+        zip: { type: [string, "null"] }
+        country_iso2: { type: string }
+        country_name_cs: { type: [string, "null"] }
+        country_name_en: { type: [string, "null"] }
+        contact_name: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+
     ClientDetail:
       allOf:
         - $ref: '#/components/schemas/Client'
@@ -62085,6 +62270,10 @@ components:
             bank_accounts:
               type: array
               items: { $ref: '#/components/schemas/ClientBankAccount' }
+            delivery_addresses:
+              type: array
+              description: "Aktivní dodací adresy, výchozí první."
+              items: { $ref: '#/components/schemas/ClientDeliveryAddress' }
             projects:
               type: array
               description: Zakázky klienta; bez oprávnění `projects` prázdný seznam.
@@ -62420,6 +62609,13 @@ components:
           type: [object, "null"]
         supplier_order_number: { type: [string, "null"], maxLength: 80, description: "Číslo objednávky dodavatele; samostatná reference dokladu nezávislá na zakázce." }
         invoice_description: { type: [string, "null"], maxLength: 255, description: "Popis faktury (#522), nejvýše 255 znaků. V seznamu faktur se ukazuje pod odběratelem místo zakázky a hledá se podle něj; na PDF, do e-mailu ani do ISDOC nejde. Prázdný text se ukládá jako null." }
+        delivery_address_id: { type: [integer, "null"], format: int64, description: "Dodací adresa odběratele vybraná na dokladu (null = bez adresy). Při smazání adresy se nuluje, údaje zůstanou ve snapshotu." }
+        delivery_address:
+          description: "Údaje dodací adresy: u konceptu živé, u vystaveného dokladu snapshot z vystavení. Null bez adresy."
+          oneOf:
+            - { $ref: '#/components/schemas/DocumentDeliveryAddress' }
+            - { type: "null" }
+          readOnly: true
         internal_note: { type: [string, "null"], maxLength: 5000, description: "Interní poznámka dokladu (#389), nejvýše 5000 znaků. Jen pro vnitřní potřebu firmy: netiskne se na PDF a nejde do e-mailu, veřejné web faktury, účtenky ani ISDOC. Hledá se podle ní v seznamu faktur. Kopie dokladu ji nepřebírá. Prázdný text se ukládá jako null." }
         issued_by: { type: [integer, "null"], readOnly: true, description: "Uživatel, který doklad vystavil (migrace 2032). Null u konceptu, importovaného dokladu a dokladu vystaveného bez přihlášeného uživatele." }
         issued_by_name: { type: [string, "null"], readOnly: true, maxLength: 120, description: "Jméno vystavitele v okamžiku vystavení. Na PDF se tiskne jako „Vystavil\", když to firma zapne (invoice_pdf_show_issued_by)." }
@@ -62771,6 +62967,7 @@ components:
             Jen vstupní alias — odpověď ho nevrací, čti `note_above_items` / `note_below_items`.
         supplier_order_number: { type: [string, "null"], maxLength: 80, description: "Číslo objednávky dodavatele; používá se také pro automatické párování plateb." }
         invoice_description: { type: [string, "null"], maxLength: 255, description: "Popis faktury (#522). Vynechaný klíč při úpravě popis zachová, null nebo prázdný text ho vymaže. Na PDF ani do ISDOC nejde." }
+        delivery_address_id: { type: [integer, "null"], format: int64, description: "Dodací adresa odběratele (`/clients/{id}/delivery-addresses`); musí patřit odběrateli dokladu, jinak 422 `invalid_delivery_address`. Archivovanou adresu nelze nově vybrat. Vynechaný klíč adresu zachová, null ji zruší; změna odběratele adresu zruší." }
         internal_note: { type: [string, "null"], maxLength: 5000, description: "Interní poznámka dokladu (#389). Vynechaný klíč při úpravě poznámku zachová, null nebo prázdný text ji vymaže. Nikam se netiskne." }
         note_above_items: { type: [string, "null"] }
         note_below_items:
@@ -65343,6 +65540,7 @@ components:
         note_above_items: { type: [string, "null"] }
         note_below_items: { type: [string, "null"] }
         payment_variable_symbol: { type: [string, "null"], pattern: "^[0-9]{1,10}$", description: "Platební VS předávaný všem vygenerovaným fakturám (např. trvalý příkaz). null = VS z čísla dokladu." }
+        delivery_address_id: { type: [integer, "null"], format: int64, description: "Dodací adresa odběratele, kterou šablona přenáší do vygenerovaných dokladů." }
         invoice_description: { type: [string, "null"], maxLength: 255, description: "Popis vygenerovaných faktur (#522) se zástupnými symboly období jako v popisech položek ({YYYY}, {MM}, {MMMM}, {Q}, {DATE}, {BOM}, {EOM} včetně posunů). Vyhodnotí se k DUZP, u proformy k datu vystavení; delší výsledek se zkrátí na 255 znaků. Neznámý symbol vrátí 400 validation_failed. Vynechaný klíč při úpravě popis zachová." }
         increment_month_in_descriptions:
           type: boolean
@@ -65464,6 +65662,7 @@ components:
         note_above_items: { type: [string, "null"] }
         note_below_items: { type: [string, "null"] }
         payment_variable_symbol: { type: [string, "null"], pattern: "^[0-9]{1,10}$", description: "Platební VS předávaný všem vygenerovaným fakturám (např. trvalý příkaz). null = VS z čísla dokladu." }
+        delivery_address_id: { type: [integer, "null"], format: int64, description: "Dodací adresa odběratele šablony (musí patřit odběrateli šablony); přenáší se do vygenerovaných dokladů, archivovaná adresa se nepřenáší. Vynechaný klíč adresu zachová, změna odběratele ji zruší." }
         invoice_description: { type: [string, "null"], maxLength: 255, description: "Popis vygenerovaných faktur (#522) se zástupnými symboly období jako v popisech položek ({YYYY}, {MM}, {MMMM}, {Q}, {DATE}, {BOM}, {EOM} včetně posunů). Vyhodnotí se k DUZP, u proformy k datu vystavení; delší výsledek se zkrátí na 255 znaků. Neznámý symbol vrátí 400 validation_failed. Vynechaný klíč při úpravě popis zachová." }
         increment_month_in_descriptions:
           type: boolean

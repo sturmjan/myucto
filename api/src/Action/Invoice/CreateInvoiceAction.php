@@ -16,6 +16,7 @@ use MyInvoice\Http\Json;
 use MyInvoice\Http\SupplierGuard;
 use MyInvoice\Http\TenantReferenceGuard;
 use MyInvoice\Middleware\AuthMiddleware;
+use MyInvoice\Repository\ClientDeliveryAddressRepository;
 use MyInvoice\Repository\ClientRepository;
 use MyInvoice\Http\EntityTagInput;
 use MyInvoice\Repository\InvoiceRepository;
@@ -68,6 +69,7 @@ final class CreateInvoiceAction
         private readonly UnitPrecision $unitPrecision,
         private readonly NumberSeriesSelection $numberSeries,
         private readonly RecyclingFeeLines $recyclingFees,
+        private readonly ClientDeliveryAddressRepository $deliveryAddresses,
     ) {}
 
     public function __invoke(Request $request, Response $response): Response
@@ -186,6 +188,15 @@ final class CreateInvoiceAction
         // Klient musí existovat A patřit aktuálnímu supplier (proti cross-supplier injection)
         if (!SupplierGuard::owns($request, $this->clients->find((int) $body['client_id']))) {
             return Json::error($response, 'client_not_found', 'Klient neexistuje.', 400);
+        }
+
+        // Dodací adresa (2529) musí patřit odběrateli a firmě dokladu, archivovanou nelze nově vybrat.
+        if (array_key_exists('delivery_address_id', $body)) {
+            try {
+                $this->deliveryAddresses->usableId($body['delivery_address_id'], (int) $body['client_id'], SupplierGuard::currentId($request));
+            } catch (\DomainException $e) {
+                return Json::error($response, 'invalid_delivery_address', $e->getMessage(), 422);
+            }
         }
 
         $user = (array) $request->getAttribute(AuthMiddleware::ATTR_USER, []);

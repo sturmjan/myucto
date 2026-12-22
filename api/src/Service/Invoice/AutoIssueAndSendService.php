@@ -298,6 +298,7 @@ final class AutoIssueAndSendService
                 return $this->repo->find($invoiceId) ?? $invoice;
             }
             $this->varsymbol->recordSeries($invoiceId, $invoice, $usedSeriesId);
+            $this->snapshots->storeDeliverySnapshot($invoiceId);
             if ($ownTransaction) $pdo->commit();
         } catch (\Throwable $e) {
             if ($ownTransaction && $pdo->inTransaction()) $pdo->rollBack();

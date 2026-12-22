@@ -11,6 +11,7 @@ use MyInvoice\Service\Accounting\ItemPostingAccounts;
 use MyInvoice\Service\Bank\VariableSymbolNormalizer;
 use MyInvoice\Service\Invoice\CzkRecap;
 use MyInvoice\Service\Invoice\InvoiceCalendar;
+use MyInvoice\Service\Invoice\InvoiceDeliveryAddress;
 use MyInvoice\Service\Invoice\InvoiceRounding;
 use MyInvoice\Service\Invoice\InvoiceCalculator;
 use MyInvoice\Service\Invoice\InvoiceHeaderDiscount;
@@ -163,6 +164,72 @@ final class InvoiceRepository
             $this->hasInternalNote = $this->db->hasColumn('invoices', 'internal_note');
         }
         return $this->hasInternalNote;
+    }
+
+    /** Dodací adresa dokladu (migrace 2529); guard pro instalace pozadu s migrací. */
+    private ?bool $hasDeliveryAddress = null;
+
+    public function supportsDeliveryAddress(): bool
+    {
+        if ($this->hasDeliveryAddress === null) {
+            $this->hasDeliveryAddress = InvoiceDeliveryAddress::supported($this->db);
+        }
+        return $this->hasDeliveryAddress;
+    }
+
+    /**
+     * Dodací adresa dokladu pro výstup API: `delivery_address_id` a `delivery_address` (údaje adresy).
+     * Koncept ukazuje živou adresu odběratele, vystavený doklad snapshot z okamžiku vystavení
+     * (a bez snapshotu, např. u starších dat, živou adresu). Surový JSON snapshotu z výstupu zmizí.
+     *
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private function withDeliveryAddress(array $row): array
+    {
+        if (!array_key_exists('delivery_address_id', $row)) {
+            return $row;
+        }
+        $addressId = $row['delivery_address_id'] !== null ? (int) $row['delivery_address_id'] : null;
+        $snapshot = null;
+        if (isset($row['delivery_snapshot']) && is_string($row['delivery_snapshot'])) {
+            $decoded = json_decode($row['delivery_snapshot'], true);
+            $snapshot = is_array($decoded) ? $decoded : null;
+        }
+        unset($row['delivery_snapshot']);
+
+        $live = null;
+        $isDraft = (string) ($row['status'] ?? 'draft') === 'draft';
+        if ($addressId !== null && ($isDraft || $snapshot === null)) {
+            $stmt = $this->db->pdo()->prepare(
+                'SELECT a.*, co.name_cs AS country_name_cs, co.name_en AS country_name_en
+                   FROM client_delivery_addresses a
+              LEFT JOIN countries co ON co.iso2 = a.country_iso2
+                  WHERE a.id = ?'
+            );
+            $stmt->execute([$addressId]);
+            $address = $stmt->fetch(PDO::FETCH_ASSOC);
+            $live = $address === false ? null : ClientDeliveryAddressRepository::snapshot($address);
+        }
+        $row['delivery_address_id'] = $addressId;
+        $row['delivery_address'] = $isDraft ? ($live ?? $snapshot) : ($snapshot ?? $live);
+        return $row;
+    }
+
+    /**
+     * Dodací adresa z těla požadavku pro doklad daného odběratele. Prázdná hodnota = bez adresy,
+     * cizí nebo archivovaná adresa vyhodí výjimku (akce ji ověřují dřív a vrací 422, tohle je pojistka
+     * pro ostatní cesty zápisu).
+     *
+     * @throws \InvalidArgumentException
+     */
+    private function deliveryAddressFor(mixed $value, int $clientId, int $supplierId, ?int $currentId = null): ?int
+    {
+        try {
+            return ClientDeliveryAddressRepository::assertUsable($this->db->pdo(), $value, $clientId, $supplierId, $currentId);
+        } catch (\DomainException $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 
     private function supportsPriceLevel(): bool
@@ -325,6 +392,7 @@ final class InvoiceRepository
         if ($row === false) return null;
 
         $row = $this->castInvoice($row);
+        $row = $this->withDeliveryAddress($row);
         // Odkaz ke schválení výkazu je bearer oprávnění: kdo zná token, schválí výkaz
         // za zákazníka a tím fakturu vystaví a odešle. Detail faktury čte i role jen
         // pro čtení a token se scope `read`, proto token ani jeho otisk z detailu
@@ -1805,6 +1873,11 @@ final class InvoiceRepository
         $hasPriceLevel = $this->supportsPriceLevel() && array_key_exists('price_level_id', $data);
         $hasDescription = $this->supportsInvoiceDescription() && array_key_exists('invoice_description', $data);
         $hasInternalNote = $this->supportsInternalNote() && array_key_exists('internal_note', $data);
+        // Dodací adresa odběratele (2529): jen s klíčem v těle, patří stejnému odběrateli a firmě.
+        $hasDeliveryAddress = $this->supportsDeliveryAddress() && array_key_exists('delivery_address_id', $data);
+        $deliveryAddressId = $hasDeliveryAddress
+            ? $this->deliveryAddressFor($data['delivery_address_id'], $clientId, $supplierId)
+            : null;
         $sql = 'INSERT INTO invoices
             (invoice_type, parent_invoice_id, client_id, project_id, supplier_id, branding_profile_id,
              issue_date, tax_date, due_date, currency_id, reverse_charge, prices_include_vat, language,
@@ -1818,6 +1891,7 @@ final class InvoiceRepository
             . ($hasPriceLevel ? ' price_level_id,' : '')
             . ($hasDescription ? ' invoice_description,' : '')
             . ($hasInternalNote ? ' internal_note,' : '')
+            . ($hasDeliveryAddress ? ' delivery_address_id,' : '')
             . ' created_by)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "draft", ?, ?, ?,'
             . ($hasExempt ? ' ?, ?,' : '')
@@ -1827,6 +1901,7 @@ final class InvoiceRepository
             . ($hasPriceLevel ? ' ?,' : '')
             . ($hasDescription ? ' ?,' : '')
             . ($hasInternalNote ? ' ?,' : '')
+            . ($hasDeliveryAddress ? ' ?,' : '')
             . ' ?)';
 
         $params = [
@@ -1877,6 +1952,9 @@ final class InvoiceRepository
         }
         if ($hasInternalNote) {
             $params[] = InvoiceTexts::internalNote($data['internal_note']);
+        }
+        if ($hasDeliveryAddress) {
+            $params[] = $deliveryAddressId;
         }
         $params[] = $userId;
 
@@ -1959,12 +2037,29 @@ final class InvoiceRepository
         $currentStmt = $this->db->pdo()->prepare(
             'SELECT supplier_id, branding_profile_id, client_id, currency_id, prices_include_vat, invoice_type'
             . ($hasHideCustomer ? ', is_simplified, hide_customer_on_pdf' : '')
+            . ($this->supportsDeliveryAddress() ? ', delivery_address_id' : '')
             . ' FROM invoices WHERE id = ?'
         );
         $currentStmt->execute([$id]);
         $current = $currentStmt->fetch(PDO::FETCH_ASSOC);
         if ($current === false) {
             throw new \InvalidArgumentException("Invoice #$id nenalezena.");
+        }
+        // Dodací adresa (2529): zapisuje se jen s klíčem v těle; změna odběratele ji ruší, protože
+        // adresa patří původnímu odběrateli. Snapshot se maže při změně volby, vystavený doklad
+        // ho dostane znovu při přestavbě snapshotů ({@see \MyInvoice\Service\Pdf\InvoicePdfRenderer::rebuildSnapshots}).
+        $clientChanged = (int) $data['client_id'] !== (int) $current['client_id'];
+        $currentAddressId = ($current['delivery_address_id'] ?? null) !== null ? (int) $current['delivery_address_id'] : null;
+        $hasDeliveryAddress = $this->supportsDeliveryAddress()
+            && (array_key_exists('delivery_address_id', $data) || ($clientChanged && $currentAddressId !== null));
+        $deliveryAddressId = null;
+        if ($hasDeliveryAddress && array_key_exists('delivery_address_id', $data)) {
+            $deliveryAddressId = $this->deliveryAddressFor(
+                $data['delivery_address_id'],
+                (int) $data['client_id'],
+                (int) $current['supplier_id'],
+                $clientChanged ? null : $currentAddressId,
+            );
         }
         if (
             ((int) $data['client_id'] !== (int) $current['client_id']
@@ -2007,6 +2102,8 @@ final class InvoiceRepository
               . ($hasType ? ', invoice_type = ?' : '')
               . ($hasDescription ? ', invoice_description = ?' : '')
               . ($hasInternalNote ? ', internal_note = ?' : '')
+              // Snapshot před odkazem: UPDATE vyhodnocuje přiřazení zleva, takže IF vidí ještě původní adresu.
+              . ($hasDeliveryAddress ? ', delivery_snapshot = IF(delivery_address_id <=> ?, delivery_snapshot, NULL), delivery_address_id = ?' : '')
               . ' WHERE id = ?'
               . ($requireUnbooked ? ' AND booked_at IS NULL' : '');
 
@@ -2053,6 +2150,10 @@ final class InvoiceRepository
         if ($hasType) $params[] = (string) $data['invoice_type'];
         if ($hasDescription) $params[] = $description;
         if ($hasInternalNote) $params[] = $internalNote;
+        if ($hasDeliveryAddress) {
+            $params[] = $deliveryAddressId;
+            $params[] = $deliveryAddressId;
+        }
         $params[] = $id;
 
         $update = function () use ($sql, $params, $requireUnbooked, $id): bool {

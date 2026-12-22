@@ -261,6 +261,8 @@ final class BulkReissueAction
             $params[] = $userId;
             $stmt->execute($params);
             $newId = (int) $pdo->lastInsertId();
+            // Dodací adresa odběratele (2529): kopie ji přebírá, archivovanou už ne.
+            \MyInvoice\Service\Invoice\InvoiceDeliveryAddress::carry($this->db, $newId, $source, activeOnly: true);
             // Pozastávka je smluvní podmínka zakázky, kopie faktury ji proto přebírá
             // (procento se přepočte z nových součtů). Splatnost pozastávky jen pokud
             // neleží před splatností kopie, jinak ji uživatel doplní.

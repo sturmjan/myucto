@@ -698,6 +698,16 @@ final class RecurringTemplateAction
                 $err['invoice_description'][] = $message;
             }
         }
+        // Dodací adresa (2529) musí patřit odběrateli šablony; archivovaná zůstat smí (viz repository).
+        if (!empty($data['delivery_address_id'])) {
+            $stmt = $this->db->pdo()->prepare(
+                'SELECT COUNT(*) FROM client_delivery_addresses WHERE id = ? AND client_id = ? AND supplier_id = ?'
+            );
+            $stmt->execute([(int) $data['delivery_address_id'], (int) ($data['client_id'] ?? 0), (int) ($data['supplier_id'] ?? 0)]);
+            if ((int) $stmt->fetchColumn() === 0) {
+                $err['delivery_address_id'][] = 'Dodací adresa nepatří odběrateli šablony.';
+            }
+        }
         // auto_send_email vyžaduje auto_issue (nelze poslat draft)
         if (!empty($data['auto_send_email']) && empty($data['auto_issue'])) {
             $err['auto_send_email'][] = 'Automatické odeslání vyžaduje automatické vystavení.';
