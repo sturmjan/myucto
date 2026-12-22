@@ -32,6 +32,7 @@ import DurationInput from '@/components/ui/DurationInput.vue'
 import ChartAccountSelect from '@/components/accounting/ChartAccountSelect.vue'
 import DimensionFields from '@/components/dimensions/DimensionFields.vue'
 import ItemDimensionsToggle from '@/components/dimensions/ItemDimensionsToggle.vue'
+import DeliveryAddressSelect from '@/components/clients/DeliveryAddressSelect.vue'
 import { useDocumentDimensions } from '@/composables/useDocumentDimensions'
 import { useResultAccounts } from '@/composables/useResultAccounts'
 import { useUnitLabels } from '@/composables/useUnitLabels'
@@ -210,6 +211,7 @@ function openFilledItemDetails() {
 
 const form = ref<{
   client_id: number | null
+  delivery_address_id: number | null
   project_id: number | null
   branding_profile_id: number | null
   name: string
@@ -241,6 +243,7 @@ const form = ref<{
   items: FormItem[]
 }>({
   client_id: null,
+  delivery_address_id: null,
   project_id: null,
   branding_profile_id: null,
   name: '',
@@ -791,6 +794,7 @@ onMounted(async () => {
         const mod = await import('@/api/invoices')
         const inv = await mod.invoicesApi.get(Number(fromInvoice))
         form.value.client_id = inv.client_id
+        form.value.delivery_address_id = inv.delivery_address_id ?? null
         form.value.project_id = inv.project_id
         form.value.branding_profile_id = brandingProfiles.value.some(profile => profile.id === inv.branding_profile_id)
           ? inv.branding_profile_id : null
@@ -852,6 +856,7 @@ onMounted(async () => {
       const tpl: RecurringTemplate = await recurringApi.get(tplId.value)
       Object.assign(form.value, {
         client_id: tpl.client_id,
+        delivery_address_id: tpl.delivery_address_id ?? null,
         project_id: tpl.project_id,
         branding_profile_id: brandingProfiles.value.some(profile => profile.id === tpl.branding_profile_id)
           ? tpl.branding_profile_id : null,
@@ -973,6 +978,7 @@ async function submit() {
   try {
     const payload: RecurringTemplatePayload = {
       client_id: form.value.client_id!,
+      delivery_address_id: form.value.delivery_address_id,
       project_id: form.value.project_id,
       branding_profile_id: form.value.branding_profile_id,
       ...(tagsEnabled.value ? { tags: tagNames.value } : {}),
@@ -1126,6 +1132,8 @@ async function submit() {
               </template>
             </div>
           </div>
+          <DeliveryAddressSelect v-model="form.delivery_address_id" :client-id="form.client_id" :preselect-default="!isEdit"
+            :client-name="selectedClient?.company_name ?? null" id-prefix="recurring-delivery-address" />
           <div v-if="!auth.isClientRole">
             <label class="block text-sm font-medium text-neutral-700 mb-1">{{ t('recurring.project') }}</label>
             <div class="flex gap-2">

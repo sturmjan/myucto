@@ -41,7 +41,7 @@ const { blockDemoMutation } = useDemoMode()
 // s rozepsaným neplatným datem tiše uložilo poslední platnou hodnotu. Bez
 // formuláře (ještě se načítá) zkratka nedělá nic — žádný obcházející fallback.
 useHotkey('ctrl+s', (e) => { e.preventDefault(); editorForm.value?.requestSubmit() })
-import { clientsApi, type Client, type ViesLookupResult } from '@/api/clients'
+import { clientsApi, type Client, type DocumentDeliveryAddress, type ViesLookupResult } from '@/api/clients'
 import { projectsApi, type Project } from '@/api/projects'
 import { codebooksApi, type VatRate, type Currency, type Unit } from '@/api/codebooks'
 import { vatClassificationsApi, type VatClassification } from '@/api/vatClassifications'
@@ -99,6 +99,7 @@ import DimensionFields from '@/components/dimensions/DimensionFields.vue'
 import ItemDimensionsToggle from '@/components/dimensions/ItemDimensionsToggle.vue'
 import RowActionsMenu, { type RowAction } from '@/components/ui/RowActionsMenu.vue'
 import NumberSeriesSelect from '@/components/numberSeries/NumberSeriesSelect.vue'
+import DeliveryAddressSelect from '@/components/clients/DeliveryAddressSelect.vue'
 import { useDocumentDimensions, applyPrefill } from '@/composables/useDocumentDimensions'
 import { durationTotal, isPreciseUnitPrice, isTimeItem, itemAmount, itemQuantity, syncCreditNoteItemSign, timeItemTotals, unitPriceForAmount, validateDurationInputs, workHours, workRowTotal } from '@/utils/timeBilling'
 import ConvertToTextItem from '@/components/invoice/ConvertToTextItem.vue'
@@ -170,6 +171,8 @@ const editedStatus = ref<string>('draft')
 const editedVarsymbol = ref<string | null>(null)
 // Původní typ načtené faktury — pro detekci změny typu u vystavené (force-edit),
 // která backend přečísluje (uvolní staré číslo z řady, přidělí nové v řadě cílového typu).
+/** Dodací adresa uložená na dokladu (údaje i archivované adresy pro výběr). */
+const deliveryAddressCurrent = ref<DocumentDeliveryAddress | null>(null)
 const editedType = ref<string>('invoice')
 const editedSimplified = ref(false)
 // True, když u VYSTAVENÉ faktury (force-edit) uživatel přepnul typ → backend přečísluje.
@@ -1339,6 +1342,8 @@ const form = ref<{
   invoice_type: 'invoice' | 'proforma' | 'credit_note' | 'payment_calendar' | 'rent_calendar' | 'advance_calendar'
   parent_invoice_id: number | null
   client_id: number | null
+  /** Dodací adresa odběratele (migrace 2529); null = bez adresy. */
+  delivery_address_id: number | null
   project_id: number | null
   issue_date: string
   tax_date: string
@@ -1381,6 +1386,7 @@ const form = ref<{
   invoice_type: 'invoice',
   parent_invoice_id: null,
   client_id: null,
+  delivery_address_id: null,
   project_id: null,
   issue_date: today(),
   tax_date: today(),
@@ -1909,6 +1915,7 @@ onMounted(async () => {
     editedVarsymbol.value = inv.varsymbol
     storedItemQuantities.value = inv.items.filter(i => i.item_kind !== 'discount').map(i => ({ quantity: i.quantity, unit: i.unit }))
     editedType.value = inv.invoice_type
+    deliveryAddressCurrent.value = inv.delivery_address ?? null
     editedSimplified.value = inv.is_simplified === true
     clientSimplifiedOnly.value = inv.client_simplified_only === true
     Object.assign(form.value, {
@@ -1919,6 +1926,7 @@ onMounted(async () => {
       parent_invoice_id: inv.parent_invoice_id,
       // Koncový zákazník zjednodušeného dokladu se v editoru ukazuje jako „bez odběratele“.
       client_id: inv.client_is_walk_in ? null : inv.client_id,
+      delivery_address_id: inv.delivery_address_id ?? null,
       project_id: inv.project_id,
       issue_date: inv.issue_date.slice(0, 10),
       tax_date: (inv.tax_date ?? inv.issue_date).slice(0, 10),
@@ -2083,6 +2091,7 @@ async function onProjectCreatedInModal(project: Project) {
 
 async function onClientChange() {
   form.value.project_id = null
+  form.value.delivery_address_id = null
   if (form.value.client_id) {
     const c = clients.value.find(cc => cc.id === form.value.client_id)
     if (c) selectedClientOption.value = clientToOption(c)
@@ -3308,6 +3317,7 @@ function buildPayload(items: InvoiceItem[]): InvoicePayload {
       invoice_type: form.value.invoice_type,
       // Zjednodušený doklad bez odběratele: backend doplní koncového zákazníka firmy.
       client_id: form.value.client_id ?? null,
+      delivery_address_id: form.value.client_id ? form.value.delivery_address_id : null,
       project_id: form.value.project_id,
       issue_date: form.value.issue_date,
       tax_date: form.value.invoice_type === 'proforma' || isInstalmentCalendar.value ? null : form.value.tax_date,
@@ -3805,6 +3815,10 @@ const tipDismissed = ref(false)
               <PartnerFromCardDialog v-if="partnerFromCardOpen && invoiceId" kind="sale" :invoice-id="invoiceId"
                 @close="partnerFromCardOpen = false" @applied="onClientTakenFromCard" />
             </div>
+            <!-- Dodací adresa odběratele: skrytá, když odběratel žádnou nemá; změna odběratele výběr ruší. -->
+            <DeliveryAddressSelect v-if="!auth.isClientRole" v-model="form.delivery_address_id" :client-id="form.client_id"
+              :current="deliveryAddressCurrent" :preselect-default="!isEdit" :client-name="selectedClient?.company_name ?? null"
+              id-prefix="invoice-delivery-address" />
             <!-- Cenová hladina dokladu: přepíše hladinu odběratele pro nacenění skladových řádků
                  (např. expresní vs. standardní objednávka). Ruční ceny řádků se nemění. -->
             <div v-if="stockEnabled && priceLevelOptions.length > 0 && !auth.isClientRole">

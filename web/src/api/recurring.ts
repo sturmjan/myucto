@@ -103,6 +103,8 @@ export interface RecurringTemplate {
   note_below_items: string | null
   /** Platební VS předávaný vygenerovaným fakturám (#249); null = z čísla dokladu. */
   payment_variable_symbol?: string | null
+  /** Dodací adresa odběratele, kterou šablona přenáší do vygenerovaných dokladů. */
+  delivery_address_id?: number | null
   /** Popis vygenerovaných faktur s placeholdery období (#522). */
   invoice_description?: string | null
   increment_month_in_descriptions: boolean
@@ -154,6 +156,7 @@ export interface RecurringTemplatePayload {
   note_above_items?: string | null
   note_below_items?: string | null
   payment_variable_symbol?: string | null
+  delivery_address_id?: number | null
   invoice_description?: string | null
   increment_month_in_descriptions?: boolean
   auto_issue?: boolean

@@ -33,6 +33,56 @@ export interface ClientBankAccount {
   last_seen_at: string
 }
 
+// Dodací adresy odběratele (migrace 2529)
+export interface ClientDeliveryAddress {
+  id: number
+  client_id: number
+  label: string
+  recipient_name: string | null
+  street: string | null
+  city: string | null
+  zip: string | null
+  country_iso2: string
+  contact_name: string | null
+  phone: string | null
+  email: string | null
+  note: string | null
+  is_default: boolean
+  sort_order: number
+  archived_at: string | null
+}
+
+/** Vstup dodací adresy; při úpravě chybějící klíč hodnotu zachová. */
+export interface ClientDeliveryAddressInput {
+  label?: string
+  recipient_name?: string | null
+  street?: string | null
+  city?: string | null
+  zip?: string | null
+  country_iso2?: string | null
+  contact_name?: string | null
+  phone?: string | null
+  email?: string | null
+  note?: string | null
+  is_default?: boolean
+}
+
+/** Dodací adresa na dokladu: u konceptu živá, u vystaveného snapshot z vystavení (bez interní poznámky). */
+export interface DocumentDeliveryAddress {
+  id: number
+  label: string
+  recipient_name: string | null
+  street: string | null
+  city: string | null
+  zip: string | null
+  country_iso2: string
+  country_name_cs?: string | null
+  country_name_en?: string | null
+  contact_name: string | null
+  phone: string | null
+  email: string | null
+}
+
 export interface Client {
   id: number
   company_name: string
@@ -143,6 +193,8 @@ export interface Client {
   invoice_count?: number
   email_contacts?: ClientEmailContact[]
   bank_accounts?: ClientBankAccount[]
+  /** Aktivní dodací adresy (výchozí první). Starší server klíč nevrací. */
+  delivery_addresses?: ClientDeliveryAddress[]
   created_at?: string
   updated_at?: string
   /** Jen v odpovědi POST/PUT — non-blocking varování (IČO mod 11 / DIČ formát — audit 2026-07). */
@@ -437,4 +489,14 @@ export const clientsApi = {
     api.delete(`/clients/${id}/bank-accounts/${accountId}`).then((r) => r.data),
   syncBankAccountsFromRegistry: (id: number) =>
     api.post<{ found: boolean; source: string; synced: number; accounts: ClientBankAccount[] }>(`/clients/${id}/bank-accounts/sync-registry`).then((r) => r.data),
+  listDeliveryAddresses: (id: number, includeArchived = false) =>
+    api.get<ClientDeliveryAddress[]>(`/clients/${id}/delivery-addresses`, { params: includeArchived ? { include_archived: 1 } : undefined }).then((r) => r.data),
+  addDeliveryAddress: (id: number, data: ClientDeliveryAddressInput) =>
+    api.post<ClientDeliveryAddress>(`/clients/${id}/delivery-addresses`, data).then((r) => r.data),
+  updateDeliveryAddress: (id: number, addressId: number, data: ClientDeliveryAddressInput) =>
+    api.put<ClientDeliveryAddress>(`/clients/${id}/delivery-addresses/${addressId}`, data).then((r) => r.data),
+  archiveDeliveryAddress: (id: number, addressId: number) =>
+    api.delete(`/clients/${id}/delivery-addresses/${addressId}`).then((r) => r.data),
+  unarchiveDeliveryAddress: (id: number, addressId: number) =>
+    api.post<ClientDeliveryAddress>(`/clients/${id}/delivery-addresses/${addressId}/unarchive`).then((r) => r.data),
 }

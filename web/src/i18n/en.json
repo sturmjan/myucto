@@ -29407,6 +29407,56 @@
       }
     }
   },
+  "delivery_address": {
+    "title": "Delivery addresses",
+    "hint": "Addresses where goods are delivered (for example individual construction sites). You pick one on the document and it is printed on the PDF together with the contact.",
+    "field_label": "Delivery address",
+    "none": "No delivery address",
+    "contact_prefix": "Contact:",
+    "default": "Default",
+    "archived": "archived",
+    "show_archived": "Show archived",
+    "empty": "This customer has no delivery address yet.",
+    "add": "Add address",
+    "edit": "Edit",
+    "archive": "Archive",
+    "restore": "Restore",
+    "make_default": "Make default",
+    "save": "Save address",
+    "cancel": "Cancel",
+    "form_new": "New delivery address",
+    "form_edit": "Edit delivery address",
+    "added": "Delivery address added.",
+    "saved": "Delivery address saved.",
+    "default_set": "Default delivery address set.",
+    "archived_done": "Delivery address archived.",
+    "restored": "Delivery address restored.",
+    "archive_confirm": "Archive delivery address “{label}”? Existing documents keep it, it will no longer be offered on new ones.",
+    "load_failed": "Could not load delivery addresses.",
+    "save_failed": "Could not save the delivery address.",
+    "archive_failed": "Could not change the delivery address.",
+    "fields": {
+      "label": "Label",
+      "label_placeholder": "E.g. site Lesní 5",
+      "recipient_name": "Recipient",
+      "recipient_placeholder": "Empty = customer name",
+      "street": "Street",
+      "city": "City",
+      "zip": "ZIP code",
+      "country": "Country",
+      "contact_name": "Contact person",
+      "phone": "Phone",
+      "email": "E-mail",
+      "note": "Internal note",
+      "note_placeholder": "Not printed on the document",
+      "is_default": "Default address (preselected on a new document)"
+    },
+    "errors": {
+      "label_required": "Enter the address label.",
+      "place_required": "Enter at least the street or the city.",
+      "email_invalid": "Enter a valid e-mail."
+    }
+  },
   "common": {
     "clone_document": "Copy",
     "unsaved": {

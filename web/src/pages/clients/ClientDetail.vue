@@ -19,6 +19,7 @@ import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import SendWorkReportLinkModal from '@/components/modals/SendWorkReportLinkModal.vue'
 import ClientMergeDialog from '@/components/clients/ClientMergeDialog.vue'
+import ClientDeliveryAddresses from '@/components/clients/ClientDeliveryAddresses.vue'
 import ActionBar, { type ActionItem } from '@/components/ui/ActionBar.vue'
 import { ICONS, btnFilled, btnOutline } from '@/components/ui/buttonStyles'
 import { formatAccountNumber } from '@/utils/bankAccount'
@@ -729,6 +730,8 @@ useWindowRefresh(async () => {
         </button>
       </form>
     </section>
+
+    <ClientDeliveryAddresses :client-id="client.id" :country-iso2="client.country_iso2" :can-write="auth.canWrite('clients')" />
 
     <!-- KPI: nezaplaceno + po splatnosti -->
     <div v-if="(client.unpaid_summary?.length ?? 0) > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">

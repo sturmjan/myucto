@@ -23,6 +23,7 @@ import {
 import BulkJobTabs from '@/components/accounting/BulkJobTabs.vue'
 import { hasPaymentSchedule, isCalendarType } from '@/utils/invoiceCalendar'
 import { invoiceVatStatusFromSnapshot } from '@/utils/invoiceVatStatus'
+import { deliveryAddressContact, deliveryAddressLines } from '@/utils/deliveryAddress'
 import {
   settingsApi,
   type PdfSignatureDocumentEntityType,
@@ -2905,6 +2906,11 @@ const { control: densityControl, density: documentDensity } = useDocumentDensity
           </div>
           <PartnerIdentityLine v-if="invoice.client_id && !invoice.client_is_walk_in" :client="clientCard" :document-has-vat="Number(invoice.total_vat) !== 0"
             :document-check="invoice.client_dic_check" :can-take-from-card="canTakeClientFromCard" @take-from-card="partnerFromCardOpen = true" />
+          <div v-if="invoice.delivery_address" data-test="invoice-delivery-address" class="text-sm text-neutral-700">
+            <div class="text-xs font-medium uppercase tracking-wide text-neutral-500">{{ t('delivery_address.title') }}: <span class="normal-case tracking-normal text-neutral-800">{{ invoice.delivery_address.label }}</span></div>
+            <div>{{ deliveryAddressLines(invoice.delivery_address, locale, invoice.client_company_name).join(', ') }}</div>
+            <div v-if="deliveryAddressContact(invoice.delivery_address)" class="text-neutral-600">{{ t('delivery_address.contact_prefix') }} {{ deliveryAddressContact(invoice.delivery_address) }}</div>
+          </div>
           <div v-if="invoice.project_name" class="text-sm text-neutral-600">
             {{ invoice.project_name }}
           </div>

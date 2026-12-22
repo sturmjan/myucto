@@ -1,6 +1,7 @@
 import type { DocumentListFilterParams, DocumentListInsights } from './documentList'
 import type { PartnerDocumentCheck } from './partnerIdentity'
 import type { EntityTag } from './entityTags'
+import type { DocumentDeliveryAddress } from './clients'
 import type { WorkReportBillingSnapshot, WorkReportBillingPreview } from './workReportBilling'
 import { requestSupplierId } from '@/workspace/supplierContext'
 import { api } from './client'
@@ -612,6 +613,10 @@ export interface Invoice {
   income_tax_exempt_reason: string | null
   language: 'cs' | 'en'
   supplier_order_number: string | null
+  /** Dodací adresa odběratele vybraná na dokladu (null = bez adresy). Starší server klíč nevrací. */
+  delivery_address_id?: number | null
+  /** Údaje dodací adresy: u konceptu živé, u vystaveného dokladu snapshot z vystavení. */
+  delivery_address?: DocumentDeliveryAddress | null
   /** Popis faktury pro přehled (#522); na PDF se netiskne. Starší server klíč nevrací. */
   invoice_description?: string | null
   /** Interní poznámka dokladu (#389); nikam se netiskne. */
@@ -946,6 +951,8 @@ export interface InvoicePayload {
   income_tax_exempt_reason?: string | null
   language?: 'cs' | 'en'
   supplier_order_number?: string | null
+  /** Dodací adresa odběratele; chybějící klíč adresu zachová, null ji zruší, změna odběratele ji ruší. */
+  delivery_address_id?: number | null
   /** Popis faktury (#522); chybějící klíč hodnotu NEMĚNÍ, null ji vymaže. */
   invoice_description?: string | null
   /** Interní poznámka (#389); chybějící klíč hodnotu NEMĚNÍ, null ji vymaže. */

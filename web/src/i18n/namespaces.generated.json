@@ -85,6 +85,7 @@
     "dashboardLayout",
     "dashboardWidgets",
     "databox",
+    "delivery_address",
     "diagnostics",
     "dimensions",
     "documentCompleteness",
@@ -335,6 +336,7 @@
       "settings"
     ],
     "client-detail": [
+      "delivery_address",
       "dimensions",
       "documents",
       "linked_documents",
@@ -415,6 +417,7 @@
       "accrual_period",
       "accrual_suggest",
       "cash_settlement",
+      "delivery_address",
       "dimensions",
       "documents",
       "entity_tags",
@@ -444,6 +447,7 @@
       "cash_settlement",
       "company_message_context",
       "credit_note_offset",
+      "delivery_address",
       "dimensions",
       "documents",
       "entity_tags",
@@ -468,6 +472,7 @@
       "accrual_period",
       "accrual_suggest",
       "cash_settlement",
+      "delivery_address",
       "dimensions",
       "documents",
       "entity_tags",
@@ -1613,6 +1618,7 @@
       "recurring"
     ],
     "recurring-new": [
+      "delivery_address",
       "dimensions",
       "documents",
       "entity_tags",
@@ -1633,6 +1639,7 @@
       "recurring"
     ],
     "recurring-edit": [
+      "delivery_address",
       "dimensions",
       "documents",
       "entity_tags",

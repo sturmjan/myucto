@@ -29407,6 +29407,56 @@
       }
     }
   },
+  "delivery_address": {
+    "title": "Dodací adresy",
+    "hint": "Adresy, kam se doklady dodávají (např. jednotlivé stavby). Na dokladu si vyberete jednu, vytiskne se na PDF včetně kontaktu.",
+    "field_label": "Dodací adresa",
+    "none": "Bez dodací adresy",
+    "contact_prefix": "Kontakt:",
+    "default": "Výchozí",
+    "archived": "archivována",
+    "show_archived": "Zobrazit archivované",
+    "empty": "Odběratel zatím nemá žádnou dodací adresu.",
+    "add": "Přidat adresu",
+    "edit": "Upravit",
+    "archive": "Archivovat",
+    "restore": "Obnovit",
+    "make_default": "Nastavit jako výchozí",
+    "save": "Uložit adresu",
+    "cancel": "Zrušit",
+    "form_new": "Nová dodací adresa",
+    "form_edit": "Úprava dodací adresy",
+    "added": "Dodací adresa byla přidána.",
+    "saved": "Dodací adresa byla uložena.",
+    "default_set": "Výchozí dodací adresa byla nastavena.",
+    "archived_done": "Dodací adresa byla archivována.",
+    "restored": "Dodací adresa byla obnovena.",
+    "archive_confirm": "Archivovat dodací adresu „{label}“? Staré doklady ji zachovají, na nové už se nenabídne.",
+    "load_failed": "Dodací adresy se nepodařilo načíst.",
+    "save_failed": "Dodací adresu se nepodařilo uložit.",
+    "archive_failed": "Změnu dodací adresy se nepodařilo provést.",
+    "fields": {
+      "label": "Označení",
+      "label_placeholder": "Např. stavba Lesní 5",
+      "recipient_name": "Příjemce",
+      "recipient_placeholder": "Prázdné = název odběratele",
+      "street": "Ulice",
+      "city": "Město",
+      "zip": "PSČ",
+      "country": "Země",
+      "contact_name": "Kontaktní osoba",
+      "phone": "Telefon",
+      "email": "E-mail",
+      "note": "Interní poznámka",
+      "note_placeholder": "Na doklad se netiskne",
+      "is_default": "Výchozí adresa (předvybere se na novém dokladu)"
+    },
+    "errors": {
+      "label_required": "Vyplňte označení adresy.",
+      "place_required": "Vyplňte alespoň ulici nebo město.",
+      "email_invalid": "Zadejte platný e-mail."
+    }
+  },
   "common": {
     "clone_document": "Kopírovat",
     "unsaved": {
