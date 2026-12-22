@@ -551,6 +551,15 @@ Jedna faktura odečítá vždy jen jednu zálohu.
   než karta, je pod ním upozornění „Na dokladu je DIČ X, karta má Y" (do Knihy DPH a kontrolního hlášení jde údaj
   z dokladu) a tlačítko **Převzít údaje z karty**. Koncept vlastní údaje odběratele nemá, upozornění se u něj
   neukazuje. Viz [§ 41.13.24](41_Vykazy_DPH.md#411324-dic-protistrany-v-kh-doklad-proti-karte).
+- **Dodací adresa** (volitelná): po výběru klienta se pod ním objeví nabídka jeho aktivních
+  dodacích adres (viz [§ 18.3.2](18_Klienti.md#1832-dodaci-adresy-stavby-sklady)) s volbou
+  **Bez dodací adresy**. Na novém dokladu je předvybraná výchozí adresa klienta, pod výběrem
+  je náhled adresy a kontaktu. Klient bez aktivní adresy pole nemá. Změna klienta výběr zruší
+  a předvybere výchozí adresu nového klienta. Vybraná adresa se tiskne na PDF v bloku odběratele
+  a jde do ISDOC jako místo dodání. U vystaveného dokladu se uloží její kopie, pozdější úprava
+  adresy na kartě klienta už vystavený doklad nezmění. Kopie faktury a doklad z pravidelné
+  fakturace přebírají jen aktivní adresu. Konečná faktura ze zálohy, daňový doklad k platbě
+  a dobropis přebírají adresu i s údaji z původního dokladu.
 - **Zakázka** (volitelná): má-li klient zakázky, nabídne se jen jeho vlastní. Po výběru
   zakázky se předvyplní hodinová sazba a splatnost.
 - **Popis faktury** (volitelný, nejvýše 255 znaků): krátký popis, za co faktura je, například

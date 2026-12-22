@@ -404,6 +404,10 @@ Vygenerované PDF obsahuje:
    číslem se tiskne navíc s nativním názvem: slovenský klient má `IČO → DIČ → IČ DPH`
    (u neplátce jen IČO a DIČ), německý nebo rakouský Steuernummer, polský NIP,
    maďarský Adószám (viz [§ 18.7.3](18_Klienti.md#1873-slovensky-klient-a-narodni-danova-cisla)).
+   Je-li na dokladu vybraná **dodací adresa**, tiskne se pod údaji odběratele blok **Dodací
+   adresa**: označení (například název stavby), případný odlišný příjemce, ulice, PSČ a město,
+   země jen mimo Českou republiku a řádek **Kontakt:** se jménem, telefonem a e-mailem. Doklad bez
+   dodací adresy vypadá beze změny. Vystavený doklad tiskne adresu z okamžiku vystavení.
 3. **Číslo faktury** a **typ** (Faktura, Proforma, Dobropis, Storno).
 4. **Data** - vystaveno, DUZP, splatnost. Se zapnutou volbou **Tisknout na faktuře,
    kdo ji vystavil** (interně `Firma → Nastavení`, klientsky `Firma → Nastavení firmy → Branding`) přibude řádek **Vystavil** se jménem

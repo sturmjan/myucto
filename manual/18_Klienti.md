@@ -89,6 +89,28 @@ bez omezení.
 > Slovenského klienta zakládáte stejně, jen se po výběru státu mění popisky
 > polí (viz [§ 18.7.3](#1873-slovensky-klient-a-narodni-danova-cisla)).
 
+### 18.3.2 Dodací adresy (stavby, sklady)
+
+Použijte, když dodáváte jednomu odběrateli na různá místa, například stavební firmě
+na různé stavby, a každé místo má vlastní kontaktní osobu.
+
+1. Otevřete detail klienta a v sekci **Dodací adresy** klikněte na **Přidat adresu**.
+2. Vyplňte **Označení** (například název stavby) a alespoň ulici nebo město. Země se
+   předvyplní podle klienta.
+3. Volitelně doplňte **Příjemce** (bez něj se na dokladu použije název klienta),
+   **Kontaktní osobu**, telefon, e-mail a interní poznámku, která se na doklad netiskne.
+4. Chcete-li adresu předvybírat na nových dokladech, zaškrtněte **Výchozí adresa**.
+   Výchozí může být nejvýš jedna adresa klienta.
+5. Uložte adresu.
+
+**Jak poznáte, že je hotovo:** adresa je v seznamu, výchozí má štítek **Výchozí**.
+V editoru faktury, zálohové faktury i dobropisu se po výběru klienta objeví pole
+**Dodací adresa** s náhledem vybrané adresy. Klient bez aktivní adresy pole nemá.
+
+Adresu nelze smazat, jen **Archivovat**, protože ji mohou odkazovat staré doklady.
+Archivovaná adresa se na nových dokladech nenabízí. Po zapnutí **Zobrazit archivované**
+ji tlačítkem **Obnovit** vrátíte zpět.
+
 ## 18.4 Krok za krokem: e-mailové kontakty podle účelu
 
 Použijte, když mají různé zprávy chodit na různé adresy: faktury na účtárnu,
@@ -242,6 +264,8 @@ Ke sloučení potřebujete právo upravovat klienty i archivovat klienta.
 | Archivovaná duplicita v okně duplicit chybí | Okno ukazuje jen aktivní karty | Zapněte **Včetně archivovaných** |
 | ARES klienta nenašel | ARES funguje jen pro česká IČO | Zadejte údaje ručně |
 | Ověření ve VIES chvíli trvá nebo selže | VIES je pomalý a občas nedostupný | Zkuste to za chvíli |
+| Pole **Dodací adresa** v editoru dokladu chybí | Klient nemá žádnou aktivní dodací adresu, nebo není vybraný klient | Přidejte adresu v detailu klienta v sekci **Dodací adresy** |
+| Změna dodací adresy se neprojevila na vystavené faktuře | Vystavený doklad nese kopii adresy z okamžiku vystavení | Je to záměr, na novém dokladu se použije aktuální adresa |
 | Změna klienta se neprojevila na vystavené faktuře | Vystavené doklady mají vlastní kopii údajů | Je to záměr. Opravené IČO nebo DIČ převezměte na dokladu akcí **Převzít údaje z karty** (jen v nepodaném a neuzavřeném období) |
 | Uložení drobného zákazníka hlásí chybějící e-mail | Kartě bez adresy chybí kontakt, kam poslat doklad | Vyplňte hlavní e-mail nebo telefon |
 | Po vypnutí volby **Drobný zákazník** nejde karta uložit | Běžná karta vyžaduje adresu | Doplňte ulici, město a PSČ |
@@ -374,7 +398,7 @@ Detail není členěn do záložek, ale do sekcí pod sebou: kontakt a adresa
 s výchozím nastavením, obrat (po měsících, po letech a podle zakázek),
 seznam **Zakázek** s tlačítkem **+ Nová zakázka** (viz
 [19. Zakázky](19_Zakazky.md)), **Vystavené faktury**, **Přijaté faktury**
-a **Bankovní účty protistrany**. U dodavatelů se místo obratu ukazují náklady.
+a **Bankovní účty protistrany**. Pod bankovními účty je sekce **Dodací adresy** (viz [§ 18.3.2](#1832-dodaci-adresy-stavby-sklady)). U dodavatelů se místo obratu ukazují náklady.
 Nabídka akcí obsahuje **Upravit**, **Detaily plátce DPH** a v rozbalovací
 části **Archivovat** nebo **Obnovit**.
 

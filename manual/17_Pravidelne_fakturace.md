@@ -171,6 +171,9 @@ Tato sekce nastavuje metadata, která se zkopírují na každou vygenerovanou fa
 - **Jazyk** - čeština nebo angličtina (jazyk PDF i e-mailu).
 - **Vizuální identita** - brandingový profil, který se použije na všech fakturách
   vytvořených ze šablony. Bez výběru se použije **Výchozí identita dodavatele**.
+- **Dodací adresa** - volitelná adresa klienta (viz [§ 18.3.2](18_Klienti.md#1832-dodaci-adresy-stavby-sklady)),
+  která se zkopíruje na každou vygenerovanou fakturu. Nabídka se objeví po výběru klienta,
+  změna klienta výběr zruší. Archivovaná adresa se do nových faktur nepřenáší.
 - **Způsob úhrady** - stejné volby jako v editoru faktury (např. Bankovní převod,
   Platební karta, Hotově, Jiný způsob). QR platba se tiskne jen u bankovního převodu.
   U platby kartou a v hotovosti se v PDF ani v e-mailu nezobrazí ani bankovní spojení.
