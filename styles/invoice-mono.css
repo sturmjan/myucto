@@ -40,6 +40,7 @@ td.logo-name { color: #000000; }
 .parties h2 { color: #000000; }
 .party-name { color: #000000; }
 .ic-dic { color: #000000; }
+.delivery, .delivery-title, .delivery-contact { color: #000000; }
 
 /* Metadata */
 .meta-grid td { border-bottom: 0.2pt solid #000000; }

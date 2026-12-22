@@ -671,3 +671,23 @@ tr.wr-total {
     color: #3B2D83;
     text-decoration: underline;
 }
+
+/* ─── DODACÍ ADRESA (v buňce odběratele; bez adresy se blok nevykreslí) ─── */
+.delivery {
+    margin-top: 3mm;
+    font-size: 9pt;
+    line-height: 1.35;
+    color: #15131D;
+}
+.delivery-title {
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.8pt;
+    font-weight: bold;
+    color: #6753AE;
+    margin-bottom: 0.6mm;
+}
+.delivery-name { font-weight: bold; }
+.delivery-contact { margin-top: 0.6mm; color: #5A5470; }
+.delivery.hc { margin-top: 1mm; font-size: 7.5pt; line-height: 1.25; }
+.delivery.hc .delivery-title { font-size: 6.5pt; margin-bottom: 0.2mm; }

@@ -184,6 +184,22 @@
           {{ client_dic_sk ? t('IČ DPH', 'VAT ID') : t('DIČ', 'VAT ID') }}: {{ client.dic }}
         {% endif %}
       </div>
+      {# Dodací adresa (2529): vybraná na dokladu, u vystaveného dokladu snapshot z vystavení. Bez adresy se blok
+         nevykreslí a doklad zůstává beze změny. Příjemce se tiskne jen když se liší od odběratele, země jen mimo ČR. #}
+      {% if delivery_address %}
+        {% set _da = delivery_address %}
+        {% set _da_country = locale == 'en' ? (_da.country_name_en|default(_da.country_iso2)) : (_da.country_name_cs|default(_da.country_iso2)) %}
+        {% set _da_contact = [_da.contact_name, _da.phone ? ('tel. ' ~ _da.phone) : null, _da.email]|filter(v => v)|join(', ') %}
+        <div class="delivery{{ hc }}">
+          <div class="delivery-title">{{ t('Dodací adresa', 'Delivery address') }}</div>
+          <div class="delivery-name">{{ _da.label }}</div>
+          {% if _da.recipient_name and _da.recipient_name != client.company_name %}<div>{{ _da.recipient_name }}</div>{% endif %}
+          {% if _da.street %}<div>{{ _da.street }}</div>{% endif %}
+          {% if _da.zip or _da.city %}<div>{{ _da.zip }} {{ _da.city }}</div>{% endif %}
+          {% if _da.country_iso2|upper != 'CZ' %}<div>{{ _da_country }}</div>{% endif %}
+          {% if _da_contact %}<div class="delivery-contact">{{ t('Kontakt', 'Contact') }}: {{ _da_contact }}</div>{% endif %}
+        </div>
+      {% endif %}
     </td>
     {% endif %}
   </tr>

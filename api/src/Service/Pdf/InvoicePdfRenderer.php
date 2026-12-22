@@ -469,6 +469,8 @@ final class InvoicePdfRenderer
             'invoice'           => $invoice,
             'supplier'          => $supplierData,
             'client'            => $clientData,
+            // Dodací adresa dokladu (2529): živá u konceptu, snapshot u vystaveného dokladu (InvoiceRepository::find).
+            'delivery_address'    => is_array($invoice['delivery_address'] ?? null) ? $invoice['delivery_address'] : null,
             // Zjednodušený doklad s volbou „netisknout odběratele" (migrace 2037).
             'hide_customer'     => SimplifiedDocumentPolicy::hidesCustomer($invoice, $supplierData),
             // IBAN se ukládá bez mezer (QR platba výše ho tak potřebuje), na dokladu se tiskne po čtveřicích.

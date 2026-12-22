@@ -353,6 +353,60 @@ final class InvoiceDeliveryAddressTest extends TestCase
         $templates->update($templateId, $this->templateData($templateId, ['delivery_address_id' => $this->address['id']]));
     }
 
+    public function testPdfPrintsDeliveryBlockOnlyWhenAddressIsSelected(): void
+    {
+        $plain = $this->pdfHtml($this->createInvoice());
+        self::assertStringNotContainsString('class="delivery', $plain);
+        self::assertStringNotContainsString('Dodací adresa', $plain);
+
+        $id = $this->createInvoice(['delivery_address_id' => $this->address['id']]);
+        $html = $this->pdfHtml($id);
+        self::assertSame(1, preg_match('~<div class="delivery[^"]*">(.*?)</div>\s*</td>~s', $html, $m), 'Blok dodací adresy je v buňce odběratele.');
+        $block = strip_tags($m[1]);
+        self::assertStringContainsString('Dodací adresa', $block);
+        self::assertStringContainsString('Stavba Lesní', $block);
+        self::assertStringContainsString('Lesní 5', $block);
+        self::assertStringContainsString('60200 Brno', $block);
+        self::assertStringContainsString('Kontakt: Karel Mistr, tel. +420 777 000 111', $block);
+        self::assertStringNotContainsString('interní', $block, 'Interní poznámka adresy se netiskne.');
+        self::assertStringNotContainsString('Česká republika', $block, 'Tuzemská země se v bloku netiskne.');
+    }
+
+    public function testPdfDeliveryBlockIsEnglishAndPrintsForeignCountryAndRecipient(): void
+    {
+        $address = $this->addresses->create($this->clientId, $this->supplierId, [
+            'label' => 'Warehouse', 'recipient_name' => 'Receiver Ltd.', 'street' => 'Hlavná 12', 'city' => 'Bratislava',
+            'zip' => '81101', 'country_iso2' => 'SK', 'contact_name' => 'Peter Novak', 'email' => 'peter@example.test',
+        ]);
+        $id = $this->createInvoice(['delivery_address_id' => $address['id'], 'language' => 'en']);
+
+        $html = $this->pdfHtml($id);
+
+        self::assertSame(1, preg_match('~<div class="delivery[^"]*">(.*?)</div>\s*</td>~s', $html, $m));
+        $block = strip_tags($m[1]);
+        self::assertStringContainsString('Delivery address', $block);
+        self::assertStringContainsString('Receiver Ltd.', $block);
+        self::assertStringContainsString('Slovakia', $block);
+        self::assertStringContainsString('Contact: Peter Novak, peter@example.test', $block);
+    }
+
+    public function testIssuedDocumentPdfKeepsAddressFromIssue(): void
+    {
+        $id = (int) $this->create(['delivery_address_id' => $this->address['id']])['body']['id'];
+        $this->issue($id);
+        $this->addresses->update($this->address['id'], $this->clientId, $this->supplierId, ['city' => 'Zlín']);
+
+        $html = $this->pdfHtml($id);
+
+        self::assertStringContainsString('60200 Brno', $html);
+        self::assertStringNotContainsString('Zlín', $html);
+    }
+
+    private function pdfHtml(int $id): string
+    {
+        return $this->container->get(InvoicePdfRenderer::class)->renderHtml($this->repo->find($id), includeCss: false, includeWorkReport: false);
+    }
+
     public function testMergingClientsMovesAddressesAndKeepsDocumentLinks(): void
     {
         $id = (int) $this->create(['delivery_address_id' => $this->address['id']])['body']['id'];
