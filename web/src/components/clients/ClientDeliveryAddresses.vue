@@ -66,7 +66,6 @@ async function load() {
 }
 watch(() => [props.clientId, showArchived.value] as const, () => { editing.value = null; void load() }, { immediate: true })
 
-const archivedCount = computed(() => addresses.value.filter(a => a.archived_at).length)
 
 function startAdd() {
   form.value = blankForm()
@@ -178,7 +177,7 @@ const inputClass = 'h-9 w-full px-3 border border-neutral-300 rounded-md bg-surf
         <p class="text-xs text-neutral-500 mt-1">{{ t('delivery_address.hint') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <label v-if="archivedCount > 0 || showArchived" class="inline-flex items-center gap-2 text-xs text-neutral-600 cursor-pointer">
+        <label class="inline-flex items-center gap-2 text-xs text-neutral-600 cursor-pointer">
           <input v-model="showArchived" type="checkbox" class="rounded border-neutral-300" data-test="delivery-show-archived" />
           {{ t('delivery_address.show_archived') }}
         </label>
