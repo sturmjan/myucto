@@ -706,6 +706,14 @@ final class ErrorCatalog
         // Časté hlášky používané v jednom callsite, ale stejný text se opakuje (např. not_found):
         'Jednotku nebo službu lze přiřadit pouze existující položce dokladu.' => 'A unit or service can only be assigned to an existing document item.',
         'Klient nenalezen.' => 'Client not found.',
+        'Dodací adresa nebyla nalezena.' => 'Delivery address not found.',
+        'Neplatná dodací adresa.' => 'Invalid delivery address.',
+        'Označení dodací adresy je povinné.' => 'The delivery address label is required.',
+        'Vyplňte alespoň ulici nebo město dodací adresy.' => 'Fill in at least the street or the city of the delivery address.',
+        'Neplatné pořadí dodací adresy.' => 'Invalid delivery address order.',
+        'Dodací adresa nepatří odběrateli dokladu.' => 'The delivery address does not belong to the document customer.',
+        'Dodací adresa je archivovaná.' => 'The delivery address is archived.',
+        'Archivovanou dodací adresu nelze upravit, nejdřív ji obnovte.' => 'An archived delivery address cannot be edited. Restore it first.',
         'Faktura nenalezena.' => 'Invoice not found.',
         'Validace selhala' => 'Validation failed',
         // H-02 — spravovaná instalace. Texty jsou SSOT ve

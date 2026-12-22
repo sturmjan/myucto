@@ -1431,7 +1431,8 @@
         "2525_purchase_procurement_tasks.sql",
         "2526_purchase_approval_client_requests.sql",
         "2527_purchase_recurring_contracts.sql",
-        "2528_invoice_payment_card_online.sql"
+        "2528_invoice_payment_card_online.sql",
+        "2529_client_delivery_addresses.sql"
     ],
     "tables": {
         "abra_flexi_connections": {
@@ -4825,6 +4826,41 @@
                 "fk_cba_bank_transaction": "(last_bank_transaction_id) -> bank_transactions (id) ON UPDATE RESTRICT ON DELETE SET NULL",
                 "fk_cba_client": "(client_id) -> clients (id) ON UPDATE RESTRICT ON DELETE CASCADE",
                 "fk_cba_supplier": "(supplier_id) -> supplier (id) ON UPDATE RESTRICT ON DELETE CASCADE"
+            },
+            "checks": []
+        },
+        "client_delivery_addresses": {
+            "type": "BASE TABLE",
+            "engine": "InnoDB",
+            "collation": "utf8mb4_unicode_ci",
+            "columns": {
+                "archived_at": "timestamp NULL DEFAULT NULL",
+                "city": "varchar(120) NULL DEFAULT NULL",
+                "client_id": "bigint(20) unsigned NOT NULL",
+                "contact_name": "varchar(120) NULL DEFAULT NULL",
+                "country_iso2": "char(2) NOT NULL DEFAULT 'CZ'",
+                "created_at": "timestamp NOT NULL DEFAULT current_timestamp()",
+                "email": "varchar(190) NULL DEFAULT NULL",
+                "id": "bigint(20) unsigned NOT NULL AUTO_INCREMENT",
+                "is_default": "tinyint(1) NOT NULL DEFAULT 0",
+                "label": "varchar(120) NOT NULL",
+                "note": "varchar(1000) NULL DEFAULT NULL",
+                "phone": "varchar(40) NULL DEFAULT NULL",
+                "recipient_name": "varchar(190) NULL DEFAULT NULL",
+                "sort_order": "int(10) unsigned NOT NULL DEFAULT 0",
+                "street": "varchar(190) NULL DEFAULT NULL",
+                "supplier_id": "int(10) unsigned NOT NULL",
+                "updated_at": "timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE CURRENT_TIMESTAMP()",
+                "zip": "varchar(10) NULL DEFAULT NULL"
+            },
+            "indexes": {
+                "PRIMARY": "UNIQUE BTREE (id)",
+                "idx_cda_client": "BTREE (client_id, archived_at, sort_order, id)",
+                "idx_cda_supplier_client": "BTREE (supplier_id, client_id)"
+            },
+            "foreign_keys": {
+                "fk_cda_client": "(client_id) -> clients (id) ON UPDATE RESTRICT ON DELETE CASCADE",
+                "fk_cda_supplier": "(supplier_id) -> supplier (id) ON UPDATE RESTRICT ON DELETE CASCADE"
             },
             "checks": []
         },
@@ -8478,6 +8514,8 @@
                 "created_at": "timestamp NOT NULL DEFAULT current_timestamp()",
                 "created_by": "bigint(20) unsigned NULL DEFAULT NULL",
                 "currency_id": "int(10) unsigned NOT NULL",
+                "delivery_address_id": "bigint(20) unsigned NULL DEFAULT NULL",
+                "delivery_snapshot": "longtext NULL DEFAULT NULL COLLATE utf8mb4_bin",
                 "discount_percent": "decimal(5,2) NOT NULL DEFAULT 0.00",
                 "due_date": "date NOT NULL",
                 "effective_tax_date": "date NULL DEFAULT NULL STORED GENERATED AS (coalesce(`tax_date`,`issue_date`))",
@@ -8598,6 +8636,7 @@
                 "idx_inv_supplier_vs_key": "BTREE (supplier_id, varsymbol_match_key)",
                 "idx_inv_type_month": "BTREE (invoice_type, issue_date)",
                 "idx_invoices_approval_receipt_hash": "BTREE (approval_receipt_hash)",
+                "idx_invoices_delivery_address": "BTREE (delivery_address_id)",
                 "idx_invoices_import_batch": "BTREE (supplier_id, import_batch_id)",
                 "idx_invoices_supplier_order": "BTREE (supplier_id, supplier_order_number)",
                 "ix_invoices_type_paid_date": "BTREE (supplier_id, invoice_type, status, paid_at, id)",
@@ -8620,11 +8659,13 @@
                 "fk_inv_supplier": "(supplier_id) -> supplier (id) ON UPDATE RESTRICT ON DELETE RESTRICT",
                 "fk_inv_user": "(created_by) -> users (id) ON UPDATE RESTRICT ON DELETE RESTRICT",
                 "fk_invoices_branding_profile": "(branding_profile_id) -> branding_profiles (id) ON UPDATE RESTRICT ON DELETE SET NULL",
+                "fk_invoices_delivery_address": "(delivery_address_id) -> client_delivery_addresses (id) ON UPDATE RESTRICT ON DELETE SET NULL",
                 "fk_invoices_other_item": "(other_item_id) -> other_items (id) ON UPDATE RESTRICT ON DELETE SET NULL"
             },
             "checks": {
                 "bank_snapshot": "json_valid(`bank_snapshot`)",
                 "client_snapshot": "json_valid(`client_snapshot`)",
+                "delivery_snapshot": "json_valid(`delivery_snapshot`)",
                 "supplier_snapshot": "json_valid(`supplier_snapshot`)"
             }
         },
@@ -27039,6 +27080,7 @@
                 "created_by": "bigint(20) unsigned NOT NULL",
                 "currency_id": "int(10) unsigned NOT NULL",
                 "day_of_month": "tinyint(3) unsigned NULL DEFAULT NULL",
+                "delivery_address_id": "bigint(20) unsigned NULL DEFAULT NULL",
                 "discount_percent": "decimal(5,2) NOT NULL DEFAULT 0.00",
                 "draft_open_mode": "enum('at_issue','period_start') NOT NULL DEFAULT 'at_issue'",
                 "end_date": "date NULL DEFAULT NULL",
@@ -27076,6 +27118,7 @@
                 "fk_recurring_branding_profile": "BTREE (branding_profile_id)",
                 "fk_rit_currency": "BTREE (currency_id)",
                 "fk_rit_user": "BTREE (created_by)",
+                "idx_recurring_delivery_address": "BTREE (delivery_address_id)",
                 "idx_rit_client": "BTREE (client_id)",
                 "idx_rit_next_run": "BTREE (status, next_run_date)",
                 "idx_rit_project": "BTREE (project_id)",
@@ -27083,6 +27126,7 @@
             },
             "foreign_keys": {
                 "fk_recurring_branding_profile": "(branding_profile_id) -> branding_profiles (id) ON UPDATE RESTRICT ON DELETE SET NULL",
+                "fk_recurring_delivery_address": "(delivery_address_id) -> client_delivery_addresses (id) ON UPDATE RESTRICT ON DELETE SET NULL",
                 "fk_rit_client": "(client_id) -> clients (id) ON UPDATE RESTRICT ON DELETE RESTRICT",
                 "fk_rit_currency": "(currency_id) -> currencies (id) ON UPDATE RESTRICT ON DELETE RESTRICT",
                 "fk_rit_project": "(project_id) -> projects (id) ON UPDATE RESTRICT ON DELETE SET NULL",

@@ -61,6 +61,7 @@ final class ClientMergeService
         'bank_card_merchant_map.client_id' => ['mode' => self::MOVE, 'unique' => [['merchant_key']], 'conflict' => self::KEEP_TARGET],
         'bank_counterparty_map.client_id' => ['mode' => self::MOVE],
         'client_bank_accounts.client_id' => ['mode' => self::CUSTOM],
+        'client_delivery_addresses.client_id' => ['mode' => self::CUSTOM],
         'client_email_contacts.client_id' => ['mode' => self::CUSTOM, 'tenant' => false],
         'client_revenue_cache.client_id' => ['mode' => self::CUSTOM, 'tenant' => false],
         'clients.merged_into_client_id' => ['mode' => self::MOVE],
@@ -551,6 +552,9 @@ final class ClientMergeService
         $pdo = $this->db->pdo();
 
         $this->mergeBankAccounts($supplierId, $sourceId, $targetId);
+        // Dodací adresy se převedou na cíl i s doklady, které je odkazují; výchozí zůstává adresa cíle.
+        $pdo->prepare('UPDATE client_delivery_addresses SET client_id = ?, is_default = 0 WHERE supplier_id = ? AND client_id = ?')
+            ->execute([$targetId, $supplierId, $sourceId]);
         $pdo->prepare('DELETE s FROM client_email_contacts s JOIN client_email_contacts x ON x.client_id = ? AND x.email = s.email WHERE s.client_id = ?')
             ->execute([$targetId, $sourceId]);
         $pdo->prepare('UPDATE client_email_contacts SET client_id = ? WHERE client_id = ?')->execute([$targetId, $sourceId]);

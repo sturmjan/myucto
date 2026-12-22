@@ -7,6 +7,7 @@ namespace MyInvoice\Action\Client;
 use MyInvoice\Http\Json;
 use MyInvoice\Infrastructure\Database\Connection;
 use MyInvoice\Middleware\SupplierScopeMiddleware;
+use MyInvoice\Repository\ClientDeliveryAddressRepository;
 use MyInvoice\Repository\ClientEmailContactRepository;
 use MyInvoice\Repository\ClientBankAccountRepository;
 use MyInvoice\Repository\ClientRepository;
@@ -25,6 +26,7 @@ final class GetClientAction
         private readonly ClientRepository $repo,
         private readonly Connection $db,
         private readonly ClientEmailContactRepository $emailContacts,
+        private readonly ClientDeliveryAddressRepository $deliveryAddresses,
         private readonly ClientBankAccountRepository $bankAccounts,
         private readonly OverduePolicy $overduePolicy,
     ) {}
@@ -45,6 +47,8 @@ final class GetClientAction
         $client['projects_count'] = $this->repo->projectsCountForClient($id);
         $client['email_contacts'] = $this->emailContacts->listForClient($id, $sid);
         $client['bank_accounts'] = $this->bankAccounts->listForClient($id, $sid);
+        // Aktivní dodací adresy (archivované jen přes /delivery-addresses?include_archived=1).
+        $client['delivery_addresses'] = $this->deliveryAddresses->listForClient($id, $sid);
         // Formulář karty u člena spolku nevyžaduje adresu (stejné pravidlo jako UpdateClientAction).
         $client['is_nonprofit_member'] = $this->repo->isNonprofitMember($id, $sid);
         $pdo = $this->db->pdo();

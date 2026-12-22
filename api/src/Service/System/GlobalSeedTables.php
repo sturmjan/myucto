@@ -405,7 +405,7 @@ final class GlobalSeedTables
         'pos_terminal_attempts', 'pos_terminal_reversals', 'pos_weighted_barcodes', 'pos_price_quotes',
         'pos_gastro_kitchen_tickets', 'pos_gastro_order_events', 'pos_gastro_order_settlements',
         'pos_gastro_orders', 'pos_gastro_reservations', 'pos_guest_order_links', 'pos_guest_orders',
-        'client_bank_accounts', 'client_email_contacts', 'client_revenue_cache',
+        'client_bank_accounts', 'client_delivery_addresses', 'client_email_contacts', 'client_revenue_cache',
         'clients',
         'company_message_contexts', 'company_message_reads', 'company_message_topics', 'company_messages',
         'client_document_collection_items', 'client_document_collection_uploads', 'client_document_collections',

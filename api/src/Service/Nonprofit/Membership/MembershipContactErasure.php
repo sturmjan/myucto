@@ -25,7 +25,7 @@ final class MembershipContactErasure
     public const RETAINED = 'retained';
 
     /** Data samotného kontaktu: při anonymizaci se smažou, nejsou důvodem kontakt držet. */
-    private const OWN_TABLES = ['client_bank_accounts', 'client_email_contacts', 'client_revenue_cache', 'bank_counterparty_map'];
+    private const OWN_TABLES = ['client_bank_accounts', 'client_delivery_addresses', 'client_email_contacts', 'client_revenue_cache', 'bank_counterparty_map'];
     /** Členská evidence; vazba na vymazaného člena kontakt nedrží. */
     private const MEMBERSHIP_TABLES = ['nonprofit_members', 'nonprofit_membership_charge_claims'];
     /** Vazby na kontakt bez cizího klíče. */
@@ -50,7 +50,7 @@ final class MembershipContactErasure
         if ($uses !== []) return ['contact' => self::RETAINED, 'other_uses' => $uses];
         // Párovací mapa banky odkazuje na bankovní účty kontaktu; maže se dřív než účty. Kontakt je výše
         // ověřený a zamčený pro firmu; client_email_contacts a client_revenue_cache sloupec firmy nemají.
-        foreach (['bank_counterparty_map', 'client_bank_accounts', 'client_email_contacts', 'client_revenue_cache'] as $table) {
+        foreach (['bank_counterparty_map', 'client_bank_accounts', 'client_delivery_addresses', 'client_email_contacts', 'client_revenue_cache'] as $table) {
             $this->db->pdo()->prepare("DELETE FROM {$table} WHERE client_id=?")->execute([$client]);
         }
         $this->db->pdo()->prepare("UPDATE clients SET company_name=?,first_name=NULL,last_name=NULL,ic=NULL,dic=NULL,tax_number=NULL,

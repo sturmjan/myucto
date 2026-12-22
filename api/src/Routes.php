@@ -15,6 +15,7 @@ use MyInvoice\Action\Client\DeleteClientAction;
 use MyInvoice\Action\Client\GetClientAction;
 use MyInvoice\Action\Client\ClientVatStatusAction;
 use MyInvoice\Action\Client\ClientBankAccountAction;
+use MyInvoice\Action\Client\ClientDeliveryAddressAction;
 use MyInvoice\Action\Client\ListClientsAction;
 use MyInvoice\Action\Client\UpdateClientAction;
 use MyInvoice\Action\Codebook\CodebookAction;
@@ -704,6 +705,13 @@ final class Routes
         $app->post  ('/api/clients/{id:[0-9]+}/bank-accounts', [ClientBankAccountAction::class, 'create']);
         $app->post  ('/api/clients/{id:[0-9]+}/bank-accounts/sync-registry', [ClientBankAccountAction::class, 'syncRegistry']);
         $app->delete('/api/clients/{id:[0-9]+}/bank-accounts/{accountId:[0-9]+}', [ClientBankAccountAction::class, 'delete']);
+        // Dodací adresy odběratele; DELETE adresu jen archivuje (odkazují ji staré doklady).
+        $app->get   ('/api/clients/{id:[0-9]+}/delivery-addresses', [ClientDeliveryAddressAction::class, 'list']);
+        $app->post  ('/api/clients/{id:[0-9]+}/delivery-addresses', [ClientDeliveryAddressAction::class, 'create']);
+        $app->get   ('/api/clients/{id:[0-9]+}/delivery-addresses/{addressId:[0-9]+}', [ClientDeliveryAddressAction::class, 'get']);
+        $app->put   ('/api/clients/{id:[0-9]+}/delivery-addresses/{addressId:[0-9]+}', [ClientDeliveryAddressAction::class, 'update']);
+        $app->delete('/api/clients/{id:[0-9]+}/delivery-addresses/{addressId:[0-9]+}', [ClientDeliveryAddressAction::class, 'archive']);
+        $app->post  ('/api/clients/{id:[0-9]+}/delivery-addresses/{addressId:[0-9]+}/unarchive', [ClientDeliveryAddressAction::class, 'unarchive']);
         // Sledovací odkaz na výkaz práce (klient — všechny otevřené výkazy klienta)
         $app->get   ('/api/clients/{id:[0-9]+}/work-report-link',            [WorkReportLinkAction::class, 'getClient']);
         $app->get   ('/api/clients/{id:[0-9]+}/work-report-link/recipients', [WorkReportLinkAction::class, 'recipientsClient']);
