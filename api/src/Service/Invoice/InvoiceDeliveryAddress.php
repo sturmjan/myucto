@@ -37,7 +37,8 @@ final class InvoiceDeliveryAddress
         }
         $snapshot = null;
         $view = $source['delivery_address'] ?? null;
-        if ($withSnapshot && is_array($view) && (int) ($view['id'] ?? 0) === (int) $addressId) {
+        // Snapshot se přenáší jen ze zdroje, který ho má (vystavený doklad); koncept má jen živou adresu.
+        if ($withSnapshot && (string) ($source['status'] ?? 'draft') !== 'draft' && is_array($view) && (int) ($view['id'] ?? 0) === (int) $addressId) {
             $snapshot = json_encode($view, JSON_UNESCAPED_UNICODE);
         }
         $db->pdo()->prepare(

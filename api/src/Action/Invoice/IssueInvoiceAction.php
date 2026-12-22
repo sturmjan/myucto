@@ -426,7 +426,7 @@ final class IssueInvoiceAction
             }
             $this->varsymbol->recordSeries($id, $invoice, $usedSeriesId);
             // Dodací adresa se zmrazí stejně jako snapshot odběratele (zapsaný v UPDATE výše).
-            $this->snapshots->storeDeliverySnapshot($id);
+            $this->snapshots->storeDeliverySnapshot($id, keepCarried: true);
             InvoiceWebhookEvents::publish($pdo, $id, InvoiceWebhookEvents::ISSUED);
             if ($autoPaid && $invoice['invoice_type'] === 'invoice') {
                 InvoiceWebhookEvents::publish($pdo, $id, InvoiceWebhookEvents::PAID, InvoiceWebhookEvents::ADVANCE);

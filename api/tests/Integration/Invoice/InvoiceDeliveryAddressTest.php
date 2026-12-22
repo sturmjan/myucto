@@ -291,12 +291,15 @@ final class InvoiceDeliveryAddressTest extends TestCase
         self::assertSame($this->address['id'], $final['delivery_address_id']);
         $stored = json_decode((string) $this->column($finalId, 'delivery_snapshot'), true);
         self::assertSame('Brno', $stored['city'], 'Snapshot se přenáší ze zálohy.');
+        self::assertSame('Brno', $final['delivery_address']['city'], 'Koncept konečné faktury ukazuje snapshot zálohy.');
     }
 
     public function testCreditNoteCarriesAddressAndSnapshot(): void
     {
         $id = (int) $this->create(['delivery_address_id' => $this->address['id']])['body']['id'];
         $this->issue($id);
+        // Adresa se po vystavení originálu změní: dobropis musí nést údaje z originálu, ne dnešní.
+        $this->addresses->update($this->address['id'], $this->clientId, $this->supplierId, ['city' => 'Zlín']);
 
         $res = $this->container->get(CancelInvoiceAction::class)(
             $this->request('POST', ['mode' => 'credit_note', 'reason' => 'Vrácení zboží'])->withAttribute(AuthMiddleware::ATTR_METHOD, 'session'),
@@ -310,6 +313,13 @@ final class InvoiceDeliveryAddressTest extends TestCase
         self::assertSame($this->address['id'], $creditNote['delivery_address_id']);
         $stored = json_decode((string) $this->column((int) $creditNote['id'], 'delivery_snapshot'), true);
         self::assertSame('Brno', $stored['city']);
+        self::assertSame('Brno', $creditNote['delivery_address']['city'], 'Koncept dobropisu ukazuje snapshot originálu.');
+
+        // Vystavení dobropisu snapshot zdroje nepřepíše.
+        $this->issue((int) $creditNote['id']);
+        $issued = $this->repo->find((int) $creditNote['id']);
+        self::assertSame('Brno', $issued['delivery_address']['city']);
+        self::assertSame('Brno', json_decode((string) $this->column((int) $creditNote['id'], 'delivery_snapshot'), true)['city']);
     }
 
     public function testRecurringTemplateCarriesAddressToGeneratedInvoice(): void

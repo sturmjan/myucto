@@ -179,7 +179,7 @@ final class InvoiceRepository
 
     /**
      * Dodací adresa dokladu pro výstup API: `delivery_address_id` a `delivery_address` (údaje adresy).
-     * Koncept ukazuje živou adresu odběratele, vystavený doklad snapshot z okamžiku vystavení
+     * Koncept ukazuje živou adresu odběratele (kromě snapshotu přeneseného ze zdrojového dokladu), vystavený doklad snapshot z okamžiku vystavení
      * (a bez snapshotu, např. u starších dat, živou adresu). Surový JSON snapshotu z výstupu zmizí.
      *
      * @param array<string,mixed> $row
@@ -198,9 +198,12 @@ final class InvoiceRepository
         }
         unset($row['delivery_snapshot']);
 
+        // Snapshot jiné adresy než vybrané (nemělo by nastat) se ignoruje.
+        if ($snapshot !== null && $addressId !== null && (int) ($snapshot['id'] ?? 0) !== $addressId) {
+            $snapshot = null;
+        }
         $live = null;
-        $isDraft = (string) ($row['status'] ?? 'draft') === 'draft';
-        if ($addressId !== null && ($isDraft || $snapshot === null)) {
+        if ($addressId !== null && $snapshot === null) {
             $stmt = $this->db->pdo()->prepare(
                 'SELECT a.*, co.name_cs AS country_name_cs, co.name_en AS country_name_en
                    FROM client_delivery_addresses a
@@ -212,7 +215,7 @@ final class InvoiceRepository
             $live = $address === false ? null : ClientDeliveryAddressRepository::snapshot($address);
         }
         $row['delivery_address_id'] = $addressId;
-        $row['delivery_address'] = $isDraft ? ($live ?? $snapshot) : ($snapshot ?? $live);
+        $row['delivery_address'] = $snapshot ?? $live;
         return $row;
     }
 

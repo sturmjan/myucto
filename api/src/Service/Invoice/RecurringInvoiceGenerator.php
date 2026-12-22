@@ -822,7 +822,7 @@ final class RecurringInvoiceGenerator
                 throw new \RuntimeException('Faktura byla mezitím změněna.');
             }
             $this->varsymbol->recordSeries($invoiceId, $invoice, $usedSeriesId);
-            $this->snapshots->storeDeliverySnapshot($invoiceId);
+            $this->snapshots->storeDeliverySnapshot($invoiceId, keepCarried: true);
             InvoiceWebhookEvents::publish($pdo, $invoiceId, InvoiceWebhookEvents::ISSUED);
             // I dříve otevřený koncept může mít platby; PDF/statistiky obnoví stávající tok po commitu.
             $this->payments->recompute($invoiceId, refreshOutputs: false);

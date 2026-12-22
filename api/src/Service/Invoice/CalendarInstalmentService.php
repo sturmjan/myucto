@@ -103,19 +103,21 @@ final class CalendarInstalmentService
         $isEn = ($calendar['language'] ?? 'cs') === 'en';
 
         $pdo = $this->db->pdo();
+        // Dodací adresa kalendáře (2529) přechází na splátky i se snapshotem (kalendář je vystavený před splátkami).
+        $delivery = InvoiceDeliveryAddress::supported($this->db);
         $insert = $pdo->prepare(
             "INSERT INTO invoices
                 (supplier_id, branding_profile_id, varsymbol, payment_variable_symbol, supplier_order_number,
                  invoice_type, calendar_id, client_id, project_id, issue_date, tax_date, due_date, currency_id,
                  reverse_charge, auto_send_reminders, language, note_above_items,
-                 client_snapshot, supplier_snapshot, bank_snapshot,
+                 client_snapshot, supplier_snapshot, bank_snapshot," . ($delivery ? " delivery_address_id, delivery_snapshot," : "") . "
                  total_without_vat, total_vat, total_with_vat, rounding, rounding_mode, status, payment_method,
                  vat_classification_code, revenue_category_id, revenue_rule_key, prices_include_vat,
                  income_tax_exempt, income_tax_exempt_reason, created_by, issued_by, issued_by_name)
              SELECT supplier_id, branding_profile_id, ?, ?, supplier_order_number,
                  ?, id, client_id, project_id, ?, ?, ?, currency_id,
                  reverse_charge, auto_send_reminders, language, ?,
-                 client_snapshot, supplier_snapshot, bank_snapshot,
+                 client_snapshot, supplier_snapshot, bank_snapshot," . ($delivery ? " delivery_address_id, delivery_snapshot," : "") . "
                  ?, ?, ?, ?, 'none', 'issued', payment_method,
                  vat_classification_code, revenue_category_id, revenue_rule_key, prices_include_vat,
                  income_tax_exempt, income_tax_exempt_reason, created_by, issued_by, issued_by_name
