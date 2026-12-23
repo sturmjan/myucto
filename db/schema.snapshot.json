@@ -1432,7 +1432,8 @@
         "2526_purchase_approval_client_requests.sql",
         "2527_purchase_recurring_contracts.sql",
         "2528_invoice_payment_card_online.sql",
-        "2529_client_delivery_addresses.sql"
+        "2529_client_delivery_addresses.sql",
+        "2530_stock_document_delivery_address.sql"
     ],
     "tables": {
         "abra_flexi_connections": {
@@ -29295,6 +29296,8 @@
                 "booked_by": "bigint(20) unsigned NULL DEFAULT NULL",
                 "created_at": "timestamp NOT NULL DEFAULT current_timestamp()",
                 "created_by": "int(10) unsigned NULL DEFAULT NULL",
+                "delivery_address_id": "bigint(20) unsigned NULL DEFAULT NULL",
+                "delivery_snapshot": "longtext NULL DEFAULT NULL COLLATE utf8mb4_bin",
                 "description": "varchar(255) NOT NULL",
                 "doc_date": "date NOT NULL",
                 "doc_number": "varchar(30) NULL DEFAULT NULL",
@@ -29329,6 +29332,7 @@
                 "idx_sd_supplier_status": "BTREE (supplier_id, status, doc_date)",
                 "idx_sd_supplier_updated": "BTREE (supplier_id, updated_at)",
                 "idx_sd_warehouse_date": "BTREE (warehouse_id, doc_date)",
+                "idx_stock_documents_delivery_address": "BTREE (delivery_address_id)",
                 "ix_sd_fifo_assembly_issue": "BTREE (supplier_id, fifo_assembly_issue_document_id)",
                 "uq_sd_supplier_id": "UNIQUE BTREE (supplier_id, id)",
                 "uq_sd_supplier_number": "UNIQUE BTREE (supplier_id, doc_number)"
@@ -29340,9 +29344,12 @@
                 "fk_sd_po": "(purchase_order_id) -> purchase_orders (id) ON UPDATE RESTRICT ON DELETE SET NULL",
                 "fk_sd_supplier": "(supplier_id) -> supplier (id) ON UPDATE RESTRICT ON DELETE CASCADE",
                 "fk_sd_wh": "(warehouse_id) -> warehouses (id) ON UPDATE RESTRICT ON DELETE RESTRICT",
-                "fk_sd_wh_to": "(warehouse_to_id) -> warehouses (id) ON UPDATE RESTRICT ON DELETE RESTRICT"
+                "fk_sd_wh_to": "(warehouse_to_id) -> warehouses (id) ON UPDATE RESTRICT ON DELETE RESTRICT",
+                "fk_stock_documents_delivery_address": "(delivery_address_id) -> client_delivery_addresses (id) ON UPDATE RESTRICT ON DELETE SET NULL"
             },
-            "checks": []
+            "checks": {
+                "delivery_snapshot": "json_valid(`delivery_snapshot`)"
+            }
         },
         "stock_fee_types": {
             "type": "BASE TABLE",

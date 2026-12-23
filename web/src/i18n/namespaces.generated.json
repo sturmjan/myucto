@@ -1146,10 +1146,12 @@
       "stock"
     ],
     "stock-document-new": [
+      "delivery_address",
       "dimensions",
       "stock"
     ],
     "stock-document-detail": [
+      "delivery_address",
       "dimensions",
       "stock"
     ],
