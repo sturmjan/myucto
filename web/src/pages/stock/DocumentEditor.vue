@@ -28,6 +28,7 @@ import ReceiptInvoiceModal from '@/components/stock/ReceiptInvoiceModal.vue'
 import ReceiptImportModal from '@/components/stock/ReceiptImportModal.vue'
 import { insufficientStockItems, type InsufficientStockItem } from '@/components/stock/insufficientStock'
 import StockScanBar from '@/components/stock/StockScanBar.vue'
+import StockDeliveryAddress from '@/components/stock/StockDeliveryAddress.vue'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import {
   parseScanInput, scannedBaseQty, scanTarget, formatQty, stepQty, scanFeedback, matchLocation, addTrackingScan, type ScanLocations,
@@ -98,6 +99,7 @@ const form = reactive({
   doc_date: appIsoDate(),
   description: '',
   partner_name: '',
+  delivery_address_id: null as number | null,
 })
 const lines = ref<LineRow[]>([blankLine()])
 const locations = ref<WarehouseLocation[]>([])
@@ -570,6 +572,7 @@ async function loadDocument() {
     form.doc_date = d.doc_date.slice(0, 10)
     form.description = d.description
     form.partner_name = d.partner_name ?? ''
+    form.delivery_address_id = d.delivery_address_id ?? null
     lines.value = (d.lines ?? []).map(l => {
       const row: LineRow = {
         accounting_purpose: l.accounting_purpose ?? null,
@@ -649,6 +652,7 @@ function buildPayload(rows: LineRow[]): StockDocumentPayload {
     warehouse_id: form.warehouse_id!,
     warehouse_to_id: isTransfer.value ? (form.warehouse_to_id ?? undefined) : undefined,
     partner_name: form.partner_name.trim() || null,
+    delivery_address_id: form.doc_type === 'issue' && !doc.value?.invoice_id ? form.delivery_address_id : null,
     invoice_id: doc.value?.invoice_id ?? undefined,
     purchase_invoice_id: doc.value?.purchase_invoice_id ?? undefined,
     stock_take_id: doc.value?.stock_take_id ?? undefined,
@@ -1038,6 +1042,9 @@ async function prepareForm() {
             <input v-model="form.partner_name" type="text" :disabled="readOnly" class="w-full h-10 px-3 border border-neutral-300 rounded-md disabled:bg-neutral-50 text-sm" />
           </div>
         </div>
+        <StockDeliveryAddress v-if="form.doc_type === 'issue'" v-model="form.delivery_address_id"
+          :current="doc?.delivery_address ?? null" :from-invoice="!!doc?.invoice_id" :read-only="readOnly"
+          @client-picked="name => { if (!form.partner_name.trim()) form.partner_name = name }" />
         <p class="hidden sm:block text-xs text-neutral-400">{{ t('stock.documents.number_preview_generic') }}</p>
       </div>
 

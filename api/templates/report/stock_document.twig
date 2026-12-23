@@ -62,6 +62,17 @@
         <td>
             <div class="party-label">Dodavatel/odběratel</div>
             <div class="party-name">{{ document.partner_name ?: '—' }}</div>
+            {% set delivery = document.delivery_address|default(null) %}
+            {% if delivery %}
+                <div class="party-label" style="margin-top:2mm;">Dodací adresa: {{ delivery.label }}</div>
+                {% if delivery.recipient_name or delivery.client_name|default('') %}<div>{{ delivery.recipient_name ?: delivery.client_name }}</div>{% endif %}
+                {% if delivery.street %}<div>{{ delivery.street }}</div>{% endif %}
+                {% if delivery.zip or delivery.city %}<div>{{ delivery.zip }} {{ delivery.city }}</div>{% endif %}
+                {% if delivery.country_iso2 != 'CZ' %}<div>{{ delivery.country_name_cs ?: delivery.country_iso2 }}</div>{% endif %}
+                {% if delivery.contact_name or delivery.phone or delivery.email %}
+                    <div>Kontakt: {{ [delivery.contact_name, delivery.phone, delivery.email]|filter(v => v)|join(', ') }}</div>
+                {% endif %}
+            {% endif %}
         </td>
     </tr>
 </table>

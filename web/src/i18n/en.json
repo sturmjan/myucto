@@ -29408,6 +29408,8 @@
     }
   },
   "delivery_address": {
+    "stock_client": "Customer for delivery address",
+    "stock_client_placeholder": "Select a customer",
     "title": "Delivery addresses",
     "hint": "Addresses where goods are delivered (for example individual construction sites). You pick one on the document and it is printed on the PDF together with the contact.",
     "field_label": "Delivery address",

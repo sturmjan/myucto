@@ -485,7 +485,10 @@ výběr kusů, které jsou ve zvoleném skladu skladem:
    také otevřít detail karty a použít **Nová výdejka**, která kartu předvyplní.
 2. Zvolte sklad, datum, popis a řádky s množstvím. Cenu nezadáváte, spočítá se
    z klouzavého průměru při zaúčtování (u účetního FIFO z nejstarších vrstev).
-3. Klikněte na **Zaúčtovat**.
+3. Chcete-li na výdejce dodací adresu (např. stavbu), vyberte odběratele a jeho
+   [dodací adresu](18_Klienti.md). Adresa se zobrazí v dokladu i na jeho PDF
+   a zaúčtováním se zmrazí. Výdejka vystavená fakturou přebírá adresu z faktury.
+4. Klikněte na **Zaúčtovat**.
 
 **Jak poznáte, že je hotovo:** doklad `VYD-RRRR-NNNN` je zaúčtovaný a zásoba klesla.
 

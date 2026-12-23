@@ -888,7 +888,7 @@ final class AnonymizationPolicy
         'stock_tax_recoveries' => ['evidence_ref' => 'text', 'cancel_reason' => 'text'],
         'stock_tax_vat_sources' => ['calculation' => 'json', 'evidence_ref' => 'text'],
         'stock_tax_allowance_events' => ['reason' => 'text', 'evidence_ref' => 'text', 'request_key' => 'keep', 'request_hash' => 'keep'],
-        'stock_documents' => ['accounting_purpose' => 'keep', 'description' => 'text', 'doc_number' => 'keep', 'partner_name' => 'party_name'],
+        'stock_documents' => ['accounting_purpose' => 'keep', 'delivery_snapshot' => 'json', 'description' => 'text', 'doc_number' => 'keep', 'partner_name' => 'party_name'],
         'stock_receipt_import_profiles' => ['config_json' => 'json', 'name' => 'text'],
         'stock_fee_types' => ['code' => 'keep', 'name' => 'keep', 'collective_category' => 'keep'],
         'stock_item_attribute_values' => ['value_text' => 'keep'],

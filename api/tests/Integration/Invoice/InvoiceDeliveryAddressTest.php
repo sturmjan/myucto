@@ -16,6 +16,7 @@ use MyInvoice\Middleware\SupplierScopeMiddleware;
 use MyInvoice\Repository\ClientDeliveryAddressRepository;
 use MyInvoice\Repository\InvoiceRepository;
 use MyInvoice\Repository\RecurringTemplateRepository;
+use MyInvoice\Repository\StockDocumentRepository;
 use MyInvoice\Service\Client\ClientMergeService;
 use MyInvoice\Service\Invoice\FinalFromProformaCreator;
 use MyInvoice\Service\Invoice\RecurringInvoiceGenerator;
@@ -460,6 +461,29 @@ final class InvoiceDeliveryAddressTest extends TestCase
 
         $this->expectException(\DomainException::class);
         $this->addresses->unarchive($this->address['id'], $this->clientId, $this->supplierId);
+    }
+
+    /** Výdejka k faktuře adresu nekopíruje, ukazuje tu z faktury. */
+    public function testStockIssueOfInvoiceShowsInvoiceDeliveryAddress(): void
+    {
+        $id = (int) $this->create(['delivery_address_id' => $this->address['id']])['body']['id'];
+        $this->issue($id);
+        $this->addresses->update($this->address['id'], $this->clientId, $this->supplierId, ['city' => 'Zlín']);
+        $pdo = $this->db->pdo();
+        $pdo->prepare('INSERT INTO warehouses (supplier_id, code, name) VALUES (?, "DODACI", "Testovací sklad")')->execute([$this->supplierId]);
+        $warehouseId = (int) $pdo->lastInsertId();
+        $docs = $this->container->get(StockDocumentRepository::class);
+        $documentId = $docs->insertHeader($this->supplierId, [
+            'doc_type' => 'issue', 'origin' => 'invoice', 'warehouse_id' => $warehouseId,
+            'doc_date' => date('Y-m-d'), 'description' => 'Výdej k faktuře', 'invoice_id' => $id,
+        ]);
+
+        $document = $docs->findWithLines($this->supplierId, $documentId);
+        $pdo->prepare('DELETE FROM stock_documents WHERE id = ?')->execute([$documentId]);
+        $pdo->prepare('DELETE FROM warehouses WHERE id = ?')->execute([$warehouseId]);
+
+        self::assertSame('Brno', $document['delivery_address']['city']);
+        self::assertSame($this->clientId, $document['delivery_address']['client_id']);
     }
 
     private function createClient(string $name): int

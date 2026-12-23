@@ -24,7 +24,7 @@ final class StockDocumentRepository
 {
     private const COLUMNS =
         'id, supplier_id, doc_type, origin, warehouse_id, warehouse_to_id, doc_number, doc_date,
-         description, partner_name, invoice_id, purchase_invoice_id, purchase_order_id, stock_take_id,
+         description, partner_name, delivery_address_id, invoice_id, purchase_invoice_id, purchase_order_id, stock_take_id,
          journal_entry_id, reversal_document_id, status, booked_at, booked_by,
          created_by, created_at, updated_at, allow_over_delivery, history_import_job_id, landed_costs_revision, accounting_purpose, accounting_revision';
 
@@ -50,7 +50,92 @@ final class StockDocumentRepository
             return null;
         }
         $doc['lines'] = $this->lines($supplierId, $id);
+        $doc['delivery_address'] = $this->deliveryAddress($supplierId, $doc);
         return $doc;
+    }
+
+    /**
+     * Dodací adresa dokladu k zobrazení a tisku. Doklad k vydané faktuře ji čte z faktury, ruční
+     * výdejka má vlastní volbu. Snapshot (vystavení faktury, zaúčtování výdejky) má přednost před
+     * živými údaji adresy. `client_id` a `client_name` slouží formuláři a jako náhradní příjemce.
+     *
+     * @param array<string,mixed> $doc
+     * @return array<string,mixed>|null
+     */
+    private function deliveryAddress(int $supplierId, array $doc): ?array
+    {
+        if ($doc['invoice_id'] !== null) {
+            $stmt = $this->db->pdo()->prepare(
+                'SELECT delivery_address_id, delivery_snapshot FROM invoices WHERE supplier_id = ? AND id = ?'
+            );
+            $stmt->execute([$supplierId, $doc['invoice_id']]);
+        } else {
+            $stmt = $this->db->pdo()->prepare(
+                'SELECT delivery_address_id, delivery_snapshot FROM stock_documents WHERE supplier_id = ? AND id = ?'
+            );
+            $stmt->execute([$supplierId, $doc['id']]);
+        }
+        $source = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($source === false) {
+            return null;
+        }
+        $snapshot = is_string($source['delivery_snapshot']) ? json_decode($source['delivery_snapshot'], true) : null;
+        $addressId = $source['delivery_address_id'] !== null ? (int) $source['delivery_address_id'] : null;
+        if (is_array($snapshot) && $addressId !== null && (int) ($snapshot['id'] ?? 0) !== $addressId) {
+            $snapshot = null;
+        }
+        $live = $addressId === null ? null : $this->liveDeliveryAddress($supplierId, $addressId);
+        if (!is_array($snapshot)) {
+            return $live;
+        }
+        return $snapshot + [
+            'client_id'   => $live['client_id'] ?? null,
+            'client_name' => $live['client_name'] ?? null,
+        ];
+    }
+
+    /** @return array<string,mixed>|null */
+    private function liveDeliveryAddress(int $supplierId, int $addressId): ?array
+    {
+        $stmt = $this->db->pdo()->prepare(
+            'SELECT a.*, co.name_cs AS country_name_cs, co.name_en AS country_name_en, c.company_name AS client_name
+               FROM client_delivery_addresses a
+               JOIN clients c ON c.id = a.client_id AND c.supplier_id = a.supplier_id
+          LEFT JOIN countries co ON co.iso2 = a.country_iso2
+              WHERE a.supplier_id = ? AND a.id = ?'
+        );
+        $stmt->execute([$supplierId, $addressId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            return null;
+        }
+        return ClientDeliveryAddressRepository::snapshot($row)
+            + ['client_id' => (int) $row['client_id'], 'client_name' => (string) $row['client_name']];
+    }
+
+    /** Zmrazí údaje dodací adresy ruční výdejky při zaúčtování (volat v transakci zaúčtování). */
+    public function snapshotDeliveryAddress(int $supplierId, int $id): void
+    {
+        $doc = $this->find($supplierId, $id);
+        if ($doc === null || $doc['invoice_id'] !== null || $doc['delivery_address_id'] === null) {
+            return;
+        }
+        $address = $this->liveDeliveryAddress($supplierId, $doc['delivery_address_id']);
+        if ($address === null) {
+            return;
+        }
+        $this->db->pdo()->prepare(
+            'UPDATE stock_documents SET delivery_snapshot = ? WHERE supplier_id = ? AND id = ?'
+        )->execute([json_encode($address, JSON_UNESCAPED_UNICODE), $supplierId, $id]);
+    }
+
+    /** Uložený snapshot dodací adresy (JSON), aby ho protidoklad storna převzal beze změny. */
+    public function storedDeliverySnapshot(int $supplierId, int $id): ?string
+    {
+        $stmt = $this->db->pdo()->prepare('SELECT delivery_snapshot FROM stock_documents WHERE supplier_id = ? AND id = ?');
+        $stmt->execute([$supplierId, $id]);
+        $snapshot = $stmt->fetchColumn();
+        return is_string($snapshot) ? $snapshot : null;
     }
 
     /**
@@ -192,8 +277,9 @@ final class StockDocumentRepository
             'INSERT INTO stock_documents
                 (supplier_id, doc_type, origin, warehouse_id, warehouse_to_id, doc_number,
                  doc_date, description, partner_name, invoice_id, purchase_invoice_id,
-                 purchase_order_id, stock_take_id, status, created_by, allow_over_delivery, accounting_purpose)
-             VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                 purchase_order_id, stock_take_id, status, created_by, allow_over_delivery, accounting_purpose,
+                 delivery_address_id, delivery_snapshot)
+             VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([
             $supplierId,
             (string) $data['doc_type'],
@@ -211,6 +297,8 @@ final class StockDocumentRepository
             isset($data['created_by']) && (int) $data['created_by'] > 0 ? (int) $data['created_by'] : null,
             !empty($data['allow_over_delivery']) ? 1 : 0,
             $data['accounting_purpose'] ?? null,
+            $data['delivery_address_id'] ?? null,
+            $data['delivery_snapshot'] ?? null,
         ]);
         return (int) $pdo->lastInsertId();
     }
@@ -267,7 +355,8 @@ final class StockDocumentRepository
             "UPDATE stock_documents SET
                 doc_type = ?, origin = ?, warehouse_id = ?, warehouse_to_id = ?, doc_date = ?,
                 description = ?, partner_name = ?, invoice_id = ?, purchase_invoice_id = ?,
-                purchase_order_id = ?, stock_take_id = ?, allow_over_delivery = ?, accounting_purpose = ?
+                purchase_order_id = ?, stock_take_id = ?, allow_over_delivery = ?, accounting_purpose = ?,
+                delivery_address_id = ?
               WHERE id = ? AND supplier_id = ? AND status = 'draft'"
         );
         $stmt->execute([
@@ -284,6 +373,7 @@ final class StockDocumentRepository
             isset($data['stock_take_id']) && (int) $data['stock_take_id'] > 0 ? (int) $data['stock_take_id'] : null,
             !empty($data['allow_over_delivery']) ? 1 : 0,
             $data['accounting_purpose'] ?? null,
+            $data['delivery_address_id'] ?? null,
             $id,
             $supplierId,
         ]);
@@ -764,6 +854,7 @@ final class StockDocumentRepository
         $r['invoice_id'] = $r['invoice_id'] !== null ? (int) $r['invoice_id'] : null;
         $r['purchase_invoice_id'] = $r['purchase_invoice_id'] !== null ? (int) $r['purchase_invoice_id'] : null;
         $r['purchase_order_id'] = $r['purchase_order_id'] !== null ? (int) $r['purchase_order_id'] : null;
+        $r['delivery_address_id'] = $r['delivery_address_id'] !== null ? (int) $r['delivery_address_id'] : null;
         $r['stock_take_id'] = $r['stock_take_id'] !== null ? (int) $r['stock_take_id'] : null;
         $r['journal_entry_id'] = $r['journal_entry_id'] !== null ? (int) $r['journal_entry_id'] : null;
         $r['reversal_document_id'] = $r['reversal_document_id'] !== null ? (int) $r['reversal_document_id'] : null;

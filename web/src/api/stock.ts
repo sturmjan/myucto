@@ -1,3 +1,4 @@
+import type { DocumentDeliveryAddress } from '@/api/clients'
 import { requestSupplierId } from '@/workspace/supplierContext'
 import { api } from './client'
 import type { CatalogJob } from './catalogJobs'
@@ -912,6 +913,8 @@ export interface ReceiptInvoicePayload {
   allow_duplicate?: boolean
 }
 
+export type StockDeliveryAddressView = DocumentDeliveryAddress & { client_id: number | null; client_name: string | null }
+
 export interface StockDocument {
   id: number
   supplier_id: number
@@ -923,6 +926,9 @@ export interface StockDocument {
   doc_date: string
   description: string
   partner_name: string | null
+  delivery_address_id?: number | null
+  /** Jen detail: adresa z faktury, nebo vlastní volba ruční výdejky. */
+  delivery_address?: StockDeliveryAddressView | null
   invoice_id: number | null
   purchase_invoice_id: number | null
   purchase_order_id: number | null
@@ -1007,6 +1013,7 @@ export interface StockDocumentPayload {
   warehouse_id: number
   warehouse_to_id?: number | null
   partner_name?: string | null
+  delivery_address_id?: number | null
   invoice_id?: number
   purchase_invoice_id?: number
   stock_take_id?: number

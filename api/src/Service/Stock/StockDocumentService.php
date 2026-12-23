@@ -156,7 +156,7 @@ final class StockDocumentService
             // Vynechaný klíč ponechá uloženou hodnotu, explicitní null/"" ji smaže.
             foreach (['doc_type', 'origin', 'warehouse_id', 'warehouse_to_id', 'doc_date', 'description',
                 'partner_name', 'invoice_id', 'purchase_invoice_id', 'purchase_order_id', 'stock_take_id',
-                'allow_over_delivery', 'accounting_purpose'] as $key) {
+                'allow_over_delivery', 'accounting_purpose', 'delivery_address_id'] as $key) {
                 if (!array_key_exists($key, $body)) {
                     $body[$key] = $existing[$key];
                 }
@@ -167,7 +167,7 @@ final class StockDocumentService
                 $body['lines'] = $this->docs->lines($supplierId, $id);
             }
             // Desetinná místa (2036) jen u poslaných řádků, uložené zůstávají, jak jsou.
-            [$header, $lines] = $this->validateBody($supplierId, $body, blockInactiveItems: $linesSent, checkUnitDecimals: $checkUnitDecimals && $linesSent);
+            [$header, $lines] = $this->validateBody($supplierId, $body, blockInactiveItems: $linesSent, checkUnitDecimals: $checkUnitDecimals && $linesSent, currentDeliveryAddressId: $existing['delivery_address_id']);
             // Poslané landed_costs nahradí uložené vedlejší náklady (přidání, úprava i smazání).
             // Příjemka s uloženými náklady jimi řídí extra_cost řádků, poslané extra_cost se nebere.
             $costsSent = array_key_exists('landed_costs', $body);
@@ -924,6 +924,9 @@ final class StockDocumentService
             }
         }
 
+        // Údaje dodací adresy ruční výdejky se zmrazí se zaúčtováním.
+        $this->docs->snapshotDeliveryAddress($supplierId, $id);
+
         // 7) Číslo řady až PO kontrolách (B3) + přepnutí do posted.
         $docNumber = $this->series->next($supplierId, self::SERIES[$docType], (int) substr($docDate, 0, 4));
         if (!$this->docs->markPosted($supplierId, $id, $docNumber, $userId, preciseOrder: $accountingA)) {
@@ -1077,6 +1080,8 @@ final class StockDocumentService
                 'doc_date'            => $docDate,
                 'description'         => mb_substr($description, 0, 255),
                 'partner_name'        => $orig['partner_name'],
+                'delivery_address_id' => $orig['delivery_address_id'],
+                'delivery_snapshot'   => $this->docs->storedDeliverySnapshot($supplierId, $id),
                 'invoice_id'          => $orig['invoice_id'],
                 'purchase_invoice_id' => $orig['purchase_invoice_id'],
                 // Protidoklad musí nést i vazbu na objednávku, jinak se storno
@@ -1572,7 +1577,7 @@ final class StockDocumentService
      * @param array<string,mixed> $body
      * @return array{0:array<string,mixed>, 1:list<array<string,mixed>>} [hlavička, řádky]
      */
-    private function validateBody(int $supplierId, array $body, bool $blockInactiveItems, bool $checkUnitDecimals = false): array
+    private function validateBody(int $supplierId, array $body, bool $blockInactiveItems, bool $checkUnitDecimals = false, ?int $currentDeliveryAddressId = null): array
     {
         $docType = (string) ($body['doc_type'] ?? '');
         if (!in_array($docType, self::DOC_TYPES, true)) {
@@ -1755,8 +1760,15 @@ final class StockDocumentService
             throw new StockException('stock_accounting_purpose_invalid', 'Neplatný účel skladového dokladu.', 422);
         }
 
+        $invoiceLinked = isset($body['invoice_id']) && (int) $body['invoice_id'] > 0;
+        // Dodací adresu vybírá jen ruční výdejka; doklad k faktuře ji čte z faktury.
+        $deliveryAddressId = $docType === 'issue' && !$invoiceLinked
+            ? $this->usableDeliveryAddress($supplierId, $body['delivery_address_id'] ?? null, $currentDeliveryAddressId)
+            : null;
+
         $header = [
             'accounting_purpose'  => $purpose,
+            'delivery_address_id' => $deliveryAddressId,
             'doc_type'            => $docType,
             'origin'              => $origin,
             'warehouse_id'        => $warehouseId,
@@ -1780,6 +1792,32 @@ final class StockDocumentService
         $this->assertCardSourceIsOwnInvoice($supplierId, $header, $lines);
 
         return [$header, $lines];
+    }
+
+    /**
+     * Adresa kteréhokoli odběratele firmy; archivovaná projde jen jako už uložená volba dokladu.
+     */
+    private function usableDeliveryAddress(int $supplierId, mixed $value, ?int $currentId): ?int
+    {
+        if ($value === null || $value === '' || $value === 0 || $value === '0') {
+            return null;
+        }
+        $id = is_int($value) || is_string($value) ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+        $row = false;
+        if ($id !== false) {
+            $stmt = $this->db->pdo()->prepare(
+                'SELECT archived_at FROM client_delivery_addresses WHERE id = ? AND supplier_id = ?'
+            );
+            $stmt->execute([$id, $supplierId]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        }
+        if ($row === false) {
+            throw new StockException('invalid_delivery_address', 'Neplatná dodací adresa.', 422);
+        }
+        if ($row['archived_at'] !== null && $id !== $currentId) {
+            throw new StockException('invalid_delivery_address', 'Dodací adresa je archivovaná.', 422);
+        }
+        return $id;
     }
 
     /**

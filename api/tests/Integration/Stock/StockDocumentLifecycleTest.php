@@ -544,6 +544,85 @@ final class StockDocumentLifecycleTest extends StockTestCase
         return $this->documents->post($supplierId, (int) $draft['id'], $this->userId);
     }
 
+    // ── dodací adresa výdejky ───────────────────────────────────────────────
+
+    public function testManualIssueKeepsDeliveryAddressFromPostingThroughReversal(): void
+    {
+        $supplierId = $this->createSupplier();
+        $whId = $this->warehouse($supplierId);
+        $itemId = $this->item($supplierId, 'LC-DA');
+        $this->receiveStock($supplierId, $whId, $itemId, '5.000', 10.0);
+        $addressId = $this->deliveryAddress($supplierId, 'Brno');
+
+        $draft = $this->documents->create($supplierId, $this->issueBody($whId, $itemId, $addressId), $this->userId);
+        self::assertSame($addressId, $draft['delivery_address_id']);
+        self::assertSame('Brno', $draft['delivery_address']['city']);
+        self::assertSame('TEST stavebník', $draft['delivery_address']['client_name']);
+
+        $this->documents->post($supplierId, (int) $draft['id'], $this->userId);
+        $this->db->pdo()->prepare('UPDATE client_delivery_addresses SET city = ? WHERE id = ?')->execute(['Zlín', $addressId]);
+        self::assertSame('Brno', $this->docsRepo->findWithLines($supplierId, (int) $draft['id'])['delivery_address']['city']);
+
+        $result = $this->documents->reverse($supplierId, (int) $draft['id'], [], $this->userId);
+        self::assertSame($addressId, $result['reversal']['delivery_address_id']);
+        self::assertSame('Brno', $this->docsRepo->findWithLines($supplierId, (int) $result['reversal']['id'])['delivery_address']['city']);
+    }
+
+    public function testDeliveryAddressOfAnotherCompanyOrArchivedIsRejected(): void
+    {
+        $supplierId = $this->createSupplier();
+        $whId = $this->warehouse($supplierId);
+        $itemId = $this->item($supplierId, 'LC-DB');
+        $foreign = $this->deliveryAddress($this->createSupplier(), 'Praha');
+        $archived = $this->deliveryAddress($supplierId, 'Plzeň');
+        $this->db->pdo()->prepare('UPDATE client_delivery_addresses SET archived_at = NOW() WHERE id = ?')->execute([$archived]);
+
+        foreach ([$foreign, $archived] as $addressId) {
+            $this->expectExceptionStockErrorCode('invalid_delivery_address', function () use ($supplierId, $whId, $itemId, $addressId): void {
+                $this->documents->create($supplierId, $this->issueBody($whId, $itemId, $addressId), $this->userId);
+            });
+        }
+    }
+
+    public function testReceiptIgnoresDeliveryAddress(): void
+    {
+        $supplierId = $this->createSupplier();
+        $whId = $this->warehouse($supplierId);
+        $itemId = $this->item($supplierId, 'LC-DC');
+        $addressId = $this->deliveryAddress($supplierId, 'Brno');
+
+        $receipt = $this->documents->create($supplierId, ['doc_type' => 'receipt'] + $this->issueBody($whId, $itemId, $addressId), $this->userId);
+
+        self::assertNull($receipt['delivery_address_id']);
+        self::assertNull($receipt['delivery_address']);
+    }
+
+    /** @return array<string,mixed> */
+    private function issueBody(int $whId, int $itemId, int $addressId): array
+    {
+        return [
+            'doc_type' => 'issue', 'origin' => 'manual', 'warehouse_id' => $whId, 'doc_date' => '2099-03-05',
+            'description' => 'Výdej na stavbu', 'delivery_address_id' => $addressId,
+            'lines' => [['stock_item_id' => $itemId, 'qty' => '1.000', 'unit_cost' => '10']],
+        ];
+    }
+
+    private function deliveryAddress(int $supplierId, string $city): int
+    {
+        $pdo = $this->db->pdo();
+        $pdo->prepare(
+            'INSERT INTO clients (supplier_id, company_name, street, city, zip, country_id, main_email,
+                                  language, currency_default_id, is_customer, is_vendor)
+             VALUES (?, "TEST stavebník", "Testovací 1", "Praha", "11000",
+                     (SELECT id FROM countries WHERE iso2 = "CZ"), "stavba@example.test", "cs",
+                     (SELECT id FROM currencies ORDER BY id LIMIT 1), 1, 0)'
+        )->execute([$supplierId]);
+        $clientId = (int) $pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO client_delivery_addresses (supplier_id, client_id, label, city) VALUES (?, ?, "Stavba", ?)')
+            ->execute([$supplierId, $clientId, $city]);
+        return (int) $pdo->lastInsertId();
+    }
+
     private function expectExceptionStockErrorCode(string $errorCode, callable $fn): void
     {
         try {

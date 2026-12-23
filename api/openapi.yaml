@@ -32512,6 +32512,10 @@ paths:
                   type:
                   - string
                   - 'null'
+                delivery_address_id:
+                  type: [integer, 'null']
+                  format: int64
+                  description: 'Dodací adresa odběratele. Jen u ruční výdejky (bez invoice_id), jinak se ignoruje. Výdejka k faktuře adresu čte z faktury.'
                 invoice_id:
                   type:
                   - integer
@@ -32618,6 +32622,10 @@ paths:
                   type:
                   - string
                   - 'null'
+                delivery_address_id:
+                  type: [integer, 'null']
+                  format: int64
+                  description: 'Dodací adresa odběratele. Jen u ruční výdejky (bez invoice_id), jinak se ignoruje. Výdejka k faktuře adresu čte z faktury.'
                 lines:
                   type: array
                   items:
@@ -55527,6 +55535,18 @@ components:
         doc_date: { type: string, format: date }
         description: { type: string }
         partner_name: { type: [string, 'null'] }
+        delivery_address_id: { type: [integer, 'null'], format: int64, description: "Zvolená dodací adresa ruční výdejky." }
+        delivery_address:
+          readOnly: true
+          description: "Jen na detailu. U dokladu k faktuře adresa z faktury, u ruční výdejky vlastní (po zaúčtování snapshot). Null bez adresy."
+          oneOf:
+            - allOf:
+                - $ref: '#/components/schemas/DocumentDeliveryAddress'
+                - type: object
+                  properties:
+                    client_id: { type: [integer, 'null'], format: int64 }
+                    client_name: { type: [string, 'null'] }
+            - type: 'null'
         invoice_id: { type: [integer, 'null'], format: int64 }
         purchase_invoice_id: { type: [integer, 'null'], format: int64 }
         purchase_order_id: { type: [integer, 'null'], format: int64 }

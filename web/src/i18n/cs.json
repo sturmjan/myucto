@@ -29408,6 +29408,8 @@
     }
   },
   "delivery_address": {
+    "stock_client": "Odběratel pro dodací adresu",
+    "stock_client_placeholder": "Vyberte odběratele",
     "title": "Dodací adresy",
     "hint": "Adresy, kam se doklady dodávají (např. jednotlivé stavby). Na dokladu si vyberete jednu, vytiskne se na PDF včetně kontaktu.",
     "field_label": "Dodací adresa",
