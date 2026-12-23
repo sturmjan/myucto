@@ -713,6 +713,7 @@ final class ErrorCatalog
         'Neplatné pořadí dodací adresy.' => 'Invalid delivery address order.',
         'Dodací adresa nepatří odběrateli dokladu.' => 'The delivery address does not belong to the document customer.',
         'Dodací adresa je archivovaná.' => 'The delivery address is archived.',
+        'K výběru dodací adresy je potřeba právo číst odběratele.' => 'Selecting a delivery address requires permission to read customers.',
         'Dodací adresa nepatří odběrateli šablony.' => 'The delivery address does not belong to the template customer.',
         'Maximálně 50 aktivních dodacích adres na odběratele.' => 'A customer can have at most 50 active delivery addresses.',
         'Neplatný e-mail dodací adresy: ' => 'Invalid delivery address e-mail: ',

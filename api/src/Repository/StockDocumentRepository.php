@@ -66,7 +66,7 @@ final class StockDocumentRepository
     {
         if ($doc['invoice_id'] !== null) {
             $stmt = $this->db->pdo()->prepare(
-                'SELECT delivery_address_id, delivery_snapshot FROM invoices WHERE supplier_id = ? AND id = ?'
+                'SELECT delivery_address_id, delivery_snapshot, client_snapshot, status FROM invoices WHERE supplier_id = ? AND id = ?'
             );
             $stmt->execute([$supplierId, $doc['invoice_id']]);
         } else {
@@ -85,12 +85,17 @@ final class StockDocumentRepository
             $snapshot = null;
         }
         $live = $addressId === null ? null : $this->liveDeliveryAddress($supplierId, $addressId);
+        // Náhradní příjemce vystavené faktury je název odběratele z jejího snapshotu, ne dnešní karta.
+        $client = is_string($source['client_snapshot'] ?? null) && ($source['status'] ?? 'draft') !== 'draft'
+            ? json_decode($source['client_snapshot'], true)
+            : null;
+        $issuedName = is_array($client) ? ($client['company_name'] ?? null) : null;
         if (!is_array($snapshot)) {
-            return $live;
+            return $live === null || $issuedName === null ? $live : ['client_name' => $issuedName] + $live;
         }
         return $snapshot + [
             'client_id'   => $live['client_id'] ?? null,
-            'client_name' => $live['client_name'] ?? null,
+            'client_name' => $issuedName ?? $live['client_name'] ?? null,
         ];
     }
 

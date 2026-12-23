@@ -163,6 +163,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   [/^tax$/, REPORT_READ],
   [/^stock\/reports$/, ['stock', 'tax']],
   [/^stock\/(?:documents|items|sales-orders|purchase-orders|takes)$/, ['stock']],
+  // Ruční výdejka vybírá odběratele a jeho dodací adresu.
+  [/^stock\/documents\/\d+$/, ['stock', 'clients'], 'manual'],
   [/^stock(?:\/|$)/, ['stock'], 'manual'],
   [/^eshop(?:\/|$)/, ['eshop', 'stock'], 'manual'],
   // Podání mezd vkládá archiv podání (`/reports/submissions`) a nastavení datové schránky.

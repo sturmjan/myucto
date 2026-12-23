@@ -102,11 +102,17 @@ final class MembershipContactErasure
                 $params[] = $client;
             }
         }
+        // Skladový doklad nemá vazbu na kontakt, jen na jeho dodací adresu; i on je doklad k uchování.
+        $parts[] = 'EXISTS(SELECT 1 FROM client_delivery_addresses a
+            JOIN stock_documents d ON d.delivery_address_id=a.id AND d.supplier_id=a.supplier_id
+            WHERE a.supplier_id=? AND a.client_id=? LOCK IN SHARE MODE) AS u_stock';
+        array_push($params, $supplier, $client);
         $q = $this->db->pdo()->prepare('SELECT ' . implode(',', $parts));
         $q->execute($params);
         $row = $q->fetch(PDO::FETCH_NUM);
         $uses = [];
         foreach ($this->references() as $index => [$table]) if ((int) $row[$index] === 1) $uses[] = $table;
+        if ((int) $row[count($this->references())] === 1) $uses[] = 'stock_documents';
         return array_values(array_unique($uses));
     }
 

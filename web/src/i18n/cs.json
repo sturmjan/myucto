@@ -19469,6 +19469,8 @@
       "not_posted": "Stornovat lze jen zaúčtovaný doklad.",
       "invalid_document": "Zkontrolujte řádky dokladu - obsahují chybu.",
       "stock_location_invalid": "Zkontrolujte zadané skladové lokace.",
+      "invalid_delivery_address": "Dodací adresa je neplatná nebo archivovaná.",
+      "delivery_address_forbidden": "K výběru dodací adresy je potřeba právo číst odběratele.",
       "stock_location_insufficient": "V umístění není dostatek zásoby k datu dokladu.",
       "insufficient_stock": "Na skladě není dostatek zásob.",
       "stock_document_changed": "Doklad se mezitím změnil. Zrušte úpravy, načtěte jeho aktuální stav a zadejte náklady znovu.",

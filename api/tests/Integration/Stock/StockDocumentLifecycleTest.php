@@ -6,6 +6,7 @@ namespace MyInvoice\Tests\Integration\Stock;
 
 use MyInvoice\Bootstrap;
 use MyInvoice\Infrastructure\Database\Connection;
+use MyInvoice\Service\Nonprofit\Membership\MembershipContactErasure;
 use MyInvoice\Service\Stock\StockDocumentService;
 use MyInvoice\Service\Stock\StockException;
 use MyInvoice\Service\Stock\StockIssueService;
@@ -582,6 +583,22 @@ final class StockDocumentLifecycleTest extends StockTestCase
                 $this->documents->create($supplierId, $this->issueBody($whId, $itemId, $addressId), $this->userId);
             });
         }
+    }
+
+    public function testContactWithAddressOnStockDocumentIsRetainedOnErasure(): void
+    {
+        $supplierId = $this->createSupplier();
+        $whId = $this->warehouse($supplierId);
+        $itemId = $this->item($supplierId, 'LC-DD');
+        $addressId = $this->deliveryAddress($supplierId, 'Brno');
+        $this->documents->create($supplierId, $this->issueBody($whId, $itemId, $addressId), $this->userId);
+        $stmt = $this->db->pdo()->prepare('SELECT client_id FROM client_delivery_addresses WHERE id = ?');
+        $stmt->execute([$addressId]);
+
+        $result = $this->container->get(MembershipContactErasure::class)->erase($supplierId, (int) $stmt->fetchColumn(), 0);
+
+        self::assertSame(MembershipContactErasure::RETAINED, $result['contact']);
+        self::assertContains('stock_documents', $result['other_uses']);
     }
 
     public function testReceiptIgnoresDeliveryAddress(): void

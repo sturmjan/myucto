@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyInvoice\Tests\Integration\Stock;
 
-use MyInvoice\Action\Stock\{StockItemAction, StockItemCustomerPriceAction, WarehouseAction, StockTrackingAction, StockQuantityAction, FulfillmentAction};
+use MyInvoice\Action\Stock\{StockDocumentAction, StockItemAction, StockItemCustomerPriceAction, WarehouseAction, StockTrackingAction, StockQuantityAction, FulfillmentAction};
 use MyInvoice\Middleware\{AuthMiddleware, SupplierScopeMiddleware};
 use MyInvoice\Security\EffectiveRole;
 use MyInvoice\Service\Stock\StockItemCustomerPriceService;
@@ -60,6 +60,31 @@ final class StockDelegatedClientActionTest extends StockTestCase
         self::assertSame(404, $action->delete($this->request($other), new Response(), ['id' => $id])->getStatusCode());
         self::assertSame(200, $action->delete($request, new Response(), ['id' => $id])->getStatusCode());
         self::assertNull($this->itemsRepo->find($sid, $id));
+    }
+
+    public function testChoosingDeliveryAddressRequiresPermissionToReadCustomers(): void
+    {
+        $sid = $this->createSupplier();
+        $wh = $this->warehouse($sid);
+        $itemId = $this->item($sid, 'SYNTHETIC-DELIVERY');
+        $client = $this->client($sid, 'Synthetic delivery customer');
+        $this->db->pdo()->prepare('INSERT INTO client_delivery_addresses (supplier_id, client_id, label, city) VALUES (?, ?, "Stavba", "Brno")')
+            ->execute([$sid, $client]);
+        $addressId = (int) $this->db->pdo()->lastInsertId();
+        $action = $this->container->get(StockDocumentAction::class);
+        $staff = fn (array $permissions): Request => $this->request($sid)
+            ->withAttribute('auth.effective_role', new EffectiveRole(101, 'Synthetic stock staff', 'staff', true, $permissions));
+        $keeper = $staff(['stock' => 1, 'stock.documents.write' => 2]);
+        $body = ['doc_type' => 'issue', 'warehouse_id' => $wh, 'doc_date' => date('Y-m-d'), 'description' => 'Synthetic delivery issue',
+            'delivery_address_id' => $addressId, 'lines' => [['stock_item_id' => $itemId, 'qty' => '1.000']]];
+
+        self::assertSame(403, $action->create($keeper->withParsedBody($body), new Response())->getStatusCode());
+        $response = $action->create($staff(['stock' => 1, 'stock.documents.write' => 2, 'clients' => 1])->withParsedBody($body), new Response());
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        // Už uloženou volbu smí skladník bez práva na odběratele ponechat.
+        $id = (string) $this->data($response)['id'];
+        $response = $action->update($keeper->withParsedBody($body), new Response(), ['id' => $id]);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
     }
 
     public function testClientStockResponsesHideValuationPostingAndSourceDetails(): void

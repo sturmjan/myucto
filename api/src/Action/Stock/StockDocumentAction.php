@@ -147,6 +147,7 @@ final class StockDocumentAction
                 }
             }
             $this->guardCardWriteOptions($request, $supplierId, $body);
+            $this->guardDeliveryAddressChoice($request, $body, null);
             // Ruční zadání: hlídá desetinná místa množství podle jednotky karty (2036).
             $result = $this->service->create($supplierId, $body, $this->userId($request), checkUnitDecimals: true);
             $this->log($request, 'stock.document_created', (int) $result['id'], ['doc_type' => $result['doc_type'] ?? null]);
@@ -184,6 +185,7 @@ final class StockDocumentAction
                 }
             }
             $this->guardCardWriteOptions($request, $supplierId, $body, $id);
+            $this->guardDeliveryAddressChoice($request, $body, $current['delivery_address_id'] ?? null);
             $result = $this->service->updateDraft($supplierId, $id, $body, $this->userId($request), checkUnitDecimals: true);
             $this->log($request, 'stock.document_updated', $id, []);
             return Json::ok($response, $this->visibleDocument($request, $result));
@@ -367,6 +369,23 @@ final class StockDocumentAction
                     throw new StockException('card_write_forbidden', StockReceiptService::CARD_WRITE_FORBIDDEN, 403);
                 }
             }
+        }
+    }
+
+    /**
+     * Uložený doklad vrací údaje adresy i s kontaktem, takže nově ji smí vybrat jen ten, kdo smí
+     * číst odběratele. Uloženou volbu lze ponechat nebo zrušit i bez toho práva.
+     *
+     * @param array<string,mixed> $body
+     */
+    private function guardDeliveryAddressChoice(Request $request, array $body, ?int $currentId): void
+    {
+        $value = $body['delivery_address_id'] ?? null;
+        if (in_array($value, [null, '', 0, '0'], true) || (is_numeric($value) && (int) $value === $currentId)) {
+            return;
+        }
+        if (!RequestAuthorization::allows($request, 'clients', AccessLevel::READ)) {
+            throw new StockException('delivery_address_forbidden', 'K výběru dodací adresy je potřeba právo číst odběratele.', 403);
         }
     }
 

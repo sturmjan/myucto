@@ -19469,6 +19469,8 @@
       "not_posted": "Only a posted document can be reversed.",
       "invalid_document": "Please check the document lines — there's an error.",
       "stock_location_invalid": "Check the warehouse locations on the document.",
+      "invalid_delivery_address": "The delivery address is invalid or archived.",
+      "delivery_address_forbidden": "Selecting a delivery address requires permission to read customers.",
       "stock_location_insufficient": "There is insufficient stock at the location on the document date.",
       "insufficient_stock": "Not enough stock available.",
       "stock_document_changed": "The document has changed. Cancel editing, reload the current receipt and enter the costs again.",

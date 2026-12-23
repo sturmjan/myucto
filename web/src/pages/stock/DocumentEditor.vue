@@ -559,6 +559,15 @@ async function previewPostedCosts() {
   }
 }
 
+// Partnera doplněného z výběru odběratele přepíše další výběr, ručně napsaného ne.
+let filledPartner = ''
+function fillPartner(name: string) {
+  const current = form.partner_name.trim()
+  if (current && current !== filledPartner) return
+  form.partner_name = name
+  filledPartner = name
+}
+
 async function loadDocument() {
   if (!docId.value) return
   loading.value = true
@@ -1044,7 +1053,7 @@ async function prepareForm() {
         </div>
         <StockDeliveryAddress v-if="form.doc_type === 'issue'" v-model="form.delivery_address_id"
           :current="doc?.delivery_address ?? null" :from-invoice="!!doc?.invoice_id" :read-only="readOnly"
-          @client-picked="name => { if (!form.partner_name.trim()) form.partner_name = name }" />
+          @client-picked="fillPartner" />
         <p class="hidden sm:block text-xs text-neutral-400">{{ t('stock.documents.number_preview_generic') }}</p>
       </div>
 
