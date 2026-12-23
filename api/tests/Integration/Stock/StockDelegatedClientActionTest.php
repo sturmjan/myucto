@@ -74,12 +74,12 @@ final class StockDelegatedClientActionTest extends StockTestCase
         $action = $this->container->get(StockDocumentAction::class);
         $staff = fn (array $permissions): Request => $this->request($sid)
             ->withAttribute('auth.effective_role', new EffectiveRole(101, 'Synthetic stock staff', 'staff', true, $permissions));
-        $keeper = $staff(['stock' => 1, 'stock.documents.write' => 2]);
+        $keeper = $staff(['stock' => 1, 'stock.documents.write' => 2, 'accounting' => 2]);
         $body = ['doc_type' => 'issue', 'warehouse_id' => $wh, 'doc_date' => date('Y-m-d'), 'description' => 'Synthetic delivery issue',
             'delivery_address_id' => $addressId, 'lines' => [['stock_item_id' => $itemId, 'qty' => '1.000']]];
 
         self::assertSame(403, $action->create($keeper->withParsedBody($body), new Response())->getStatusCode());
-        $response = $action->create($staff(['stock' => 1, 'stock.documents.write' => 2, 'clients' => 1])->withParsedBody($body), new Response());
+        $response = $action->create($staff(['stock' => 1, 'stock.documents.write' => 2, 'accounting' => 2, 'clients' => 1])->withParsedBody($body), new Response());
         self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         // Už uloženou volbu smí skladník bez práva na odběratele ponechat.
         $id = (string) $this->data($response)['id'];
