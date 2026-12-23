@@ -63,12 +63,7 @@ final class ClientDeliveryAddressRepository
             $clientCountry = $this->lockClient($clientId, $supplierId);
             $input = $this->normalize($data, $clientCountry, null);
 
-            $count = $pdo->prepare('SELECT COUNT(*), COALESCE(MAX(sort_order), 0) FROM client_delivery_addresses WHERE client_id = ? AND archived_at IS NULL');
-            $count->execute([$clientId]);
-            [$active, $maxSort] = array_map('intval', $count->fetch(PDO::FETCH_NUM));
-            if ($active >= self::MAX_PER_CLIENT) {
-                throw new \DomainException('Maximálně ' . self::MAX_PER_CLIENT . ' aktivních dodacích adres na odběratele.');
-            }
+            $maxSort = $this->assertBelowLimit($clientId);
 
             $pdo->prepare(
                 'INSERT INTO client_delivery_addresses
@@ -149,12 +144,22 @@ final class ClientDeliveryAddressRepository
     /** Obnoví archivovanou adresu. False = adresa nenalezena. */
     public function unarchive(int $id, int $clientId, int $supplierId): bool
     {
-        $stmt = $this->db->pdo()->prepare(
-            'UPDATE client_delivery_addresses SET archived_at = NULL
-              WHERE id = ? AND client_id = ? AND supplier_id = ?'
-        );
-        $stmt->execute([$id, $clientId, $supplierId]);
-        return $this->find($id, $clientId, $supplierId) !== null;
+        $pdo = $this->db->pdo();
+        return BulkTransaction::run($pdo, function () use ($pdo, $id, $clientId, $supplierId): bool {
+            $this->lockClient($clientId, $supplierId);
+            $current = $this->find($id, $clientId, $supplierId);
+            if ($current === null) {
+                return false;
+            }
+            if ($current['archived_at'] !== null) {
+                $this->assertBelowLimit($clientId);
+                $pdo->prepare(
+                    'UPDATE client_delivery_addresses SET archived_at = NULL
+                      WHERE id = ? AND client_id = ? AND supplier_id = ?'
+                )->execute([$id, $clientId, $supplierId]);
+            }
+            return true;
+        });
     }
 
     /** Výchozí aktivní adresa klienta (pro předvýběr na novém dokladu). */
@@ -266,6 +271,22 @@ final class ClientDeliveryAddressRepository
             throw new \DomainException('Klient nenalezen.');
         }
         return strtoupper((string) $iso);
+    }
+
+    /**
+     * Ověří limit aktivních adres a vrátí nejvyšší pořadí mezi nimi.
+     *
+     * @throws \DomainException
+     */
+    private function assertBelowLimit(int $clientId): int
+    {
+        $count = $this->db->pdo()->prepare('SELECT COUNT(*), COALESCE(MAX(sort_order), 0) FROM client_delivery_addresses WHERE client_id = ? AND archived_at IS NULL');
+        $count->execute([$clientId]);
+        [$active, $maxSort] = array_map('intval', $count->fetch(PDO::FETCH_NUM));
+        if ($active >= self::MAX_PER_CLIENT) {
+            throw new \DomainException('Maximálně ' . self::MAX_PER_CLIENT . ' aktivních dodacích adres na odběratele.');
+        }
+        return $maxSort;
     }
 
     private function clearOtherDefaults(int $clientId, int $keepId): void

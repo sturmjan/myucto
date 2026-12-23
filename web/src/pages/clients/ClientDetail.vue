@@ -415,10 +415,11 @@ async function unarchive() {
 
 // Sloučení s jinou kartou téhož partnera; zůstat může tahle i vybraná karta.
 const showMergeDialog = ref(false)
+const deliveryAddressesRef = ref<InstanceType<typeof ClientDeliveryAddresses> | null>(null)
 function onMerged(targetId: number) {
   showMergeDialog.value = false
   if (client.value && targetId !== client.value.id) void router.push(`/clients/${targetId}`).then(() => load())
-  else void load()
+  else void load().then(() => deliveryAddressesRef.value?.reload())
 }
 
 async function deleteClient() {
@@ -511,6 +512,7 @@ useWindowRefresh(async () => {
   invoicesPages.value = grouped[0]?.meta.pages ?? 1
   recurringTemplates.value = rec.data
   purchaseInvoices.value = purchased.data.flatMap(group => group.invoices)
+  await deliveryAddressesRef.value?.reload()
 }, () => !loading.value && !invoicesLoadingMore.value && !bankAccountSaving.value && !bankRegistrySyncing.value
   && !bankAccountNumber.value && !bankCode.value && !showWrLinkModal.value && !showMergeDialog.value)
 </script>
@@ -731,7 +733,7 @@ useWindowRefresh(async () => {
       </form>
     </section>
 
-    <ClientDeliveryAddresses :client-id="client.id" :country-iso2="client.country_iso2" :can-write="auth.canWrite('clients')" />
+    <ClientDeliveryAddresses ref="deliveryAddressesRef" :client-id="client.id" :country-iso2="client.country_iso2" :can-write="auth.canWrite('clients')" />
 
     <!-- KPI: nezaplaceno + po splatnosti -->
     <div v-if="(client.unpaid_summary?.length ?? 0) > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">

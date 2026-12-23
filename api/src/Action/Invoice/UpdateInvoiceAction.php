@@ -893,6 +893,8 @@ final class UpdateInvoiceAction
         // nepoužívají (renderer bere live data), takže rebuild řešíme jen pro vystavené.
         if (!$importedCzk && $existing['status'] !== 'draft') {
             $this->pdf->rebuildSnapshots($id);
+        } elseif ($existing['status'] !== 'draft') {
+            $this->pdf->fillDeliverySnapshot($id);
         }
 
         // Invalidate cached PDF — data faktury se změnila, starý soubor je nepoužitelný.

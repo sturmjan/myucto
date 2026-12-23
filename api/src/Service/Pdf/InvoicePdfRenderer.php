@@ -1453,6 +1453,27 @@ final class InvoicePdfRenderer
     }
 
     /**
+     * Doplní chybějící snapshot dodací adresy vystaveného převzatého dokladu (po změně volby adresy).
+     * Ostatní snapshoty převzatého dokladu se nepřestavují.
+     */
+    public function fillDeliverySnapshot(int $invoiceId): void
+    {
+        $this->snapshots->storeDeliverySnapshot($invoiceId, onlyMissing: true);
+    }
+
+    /** Zahodí cached PDF konceptů s touto dodací adresou (koncept tiskne živé údaje adresy). */
+    public function invalidateDraftsByDeliveryAddress(int $addressId, int $supplierId): void
+    {
+        $stmt = $this->db->pdo()->prepare(
+            'SELECT id FROM invoices WHERE supplier_id = ? AND delivery_address_id = ? AND status = "draft"'
+        );
+        $stmt->execute([$supplierId, $addressId]);
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $id) {
+            $this->invalidate((int) $id, 'invalidate_delivery_address', archive: false);
+        }
+    }
+
+    /**
      * Archivuje cached PDF (pokud existuje) a vynuluje invoices.pdf_path.
      * Volá se po změnách, které ovlivní obsah PDF nad rámec items
      * (např. work_report, edit faktury, vystavení).

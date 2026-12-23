@@ -56,15 +56,15 @@ final class SnapshotBuilder
      * upraveného vystaveného dokladu. Doklad bez dodací adresy snapshot nemá (null smaže
      * i snapshot přenesený z jiného dokladu). Přestavba snapshotů upraveného vystaveného dokladu
      * přepisuje i snapshot dodací adresy, stejně jako snapshot odběratele. `$keepCarried` (vystavení) ponechá
-     * snapshot přenesený ze zdrojového dokladu.
+     * snapshot přenesený ze zdrojového dokladu; `$onlyMissing` (převzatý doklad) jen doplní chybějící.
      */
-    public function storeDeliverySnapshot(int $invoiceId, bool $keepCarried = false): void
+    public function storeDeliverySnapshot(int $invoiceId, bool $keepCarried = false, bool $onlyMissing = false): void
     {
         if (!InvoiceDeliveryAddress::supported($this->db)) {
             return;
         }
         $pdo = $this->db->pdo();
-        $stmt = $pdo->prepare('SELECT delivery_address_id, delivery_snapshot FROM invoices WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT delivery_address_id, delivery_snapshot, parent_invoice_id FROM invoices WHERE id = ?');
         $stmt->execute([$invoiceId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row === false) {
@@ -72,8 +72,10 @@ final class SnapshotBuilder
         }
         $addressId = $row['delivery_address_id'] !== null ? (int) $row['delivery_address_id'] : null;
         // Opravný doklad, konečná faktura a daňový doklad k platbě nesou snapshot zdrojového dokladu,
-        // který se při vystavení nepřepisuje (adresa musí zůstat tak, jak byla na zdroji).
-        if ($keepCarried && $addressId !== null && $row['delivery_snapshot'] !== null) {
+        // který se při vystavení nepřepisuje (adresa musí zůstat tak, jak byla na zdroji). Doklad bez
+        // vazby na zdroj mohl snapshot dostat jen předčasně (žádost o schválení konceptu) a při
+        // vystavení se proto bere znovu z živé adresy, stejně jako snapshot odběratele.
+        if (($onlyMissing || ($keepCarried && $row['parent_invoice_id'] !== null)) && $addressId !== null && $row['delivery_snapshot'] !== null) {
             $carried = json_decode((string) $row['delivery_snapshot'], true);
             if (is_array($carried) && (int) ($carried['id'] ?? 0) === $addressId) {
                 return;

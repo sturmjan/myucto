@@ -53,8 +53,8 @@ function blankForm(): AddressForm {
 }
 const form = ref<AddressForm>(blankForm())
 
-async function load() {
-  loading.value = true
+async function load(silent = false) {
+  loading.value = !silent
   try {
     addresses.value = await clientsApi.listDeliveryAddresses(props.clientId, showArchived.value)
     emit('change', addresses.value.filter(a => !a.archived_at))
@@ -65,6 +65,8 @@ async function load() {
   }
 }
 watch(() => [props.clientId, showArchived.value] as const, () => { editing.value = null; void load() }, { immediate: true })
+// Obnova okna a sloučení karet v detailu odběratele: tiché načtení, rozepsaný formulář zůstane.
+defineExpose({ reload: () => load(true) })
 
 
 function startAdd() {

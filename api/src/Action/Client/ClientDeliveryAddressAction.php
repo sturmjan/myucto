@@ -11,6 +11,7 @@ use MyInvoice\Repository\ClientDeliveryAddressRepository;
 use MyInvoice\Repository\ClientRepository;
 use MyInvoice\Service\ActivityLogger;
 use MyInvoice\Service\IpMatcher;
+use MyInvoice\Service\Pdf\InvoicePdfRenderer;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -28,6 +29,7 @@ final class ClientDeliveryAddressAction
         private readonly ClientDeliveryAddressRepository $addresses,
         private readonly ActivityLogger $logger,
         private readonly IpMatcher $ipMatcher,
+        private readonly InvoicePdfRenderer $pdf,
     ) {}
 
     public function list(Request $request, Response $response, array $args): Response
@@ -87,6 +89,7 @@ final class ClientDeliveryAddressAction
         if ($address === null) {
             return Json::error($response, 'not_found', 'Dodací adresa nebyla nalezena.', 404);
         }
+        $this->pdf->invalidateDraftsByDeliveryAddress((int) $address['id'], (int) $client['supplier_id']);
         $this->audit($request, 'client.delivery_address_updated', (int) $client['id'], (int) $address['id']);
         return Json::ok($response, $address);
     }
@@ -106,7 +109,12 @@ final class ClientDeliveryAddressAction
     {
         $client = $this->ownedClient($request, (int) ($args['id'] ?? 0));
         $addressId = (int) ($args['addressId'] ?? 0);
-        if ($client === null || !$this->addresses->unarchive($addressId, (int) $client['id'], (int) $client['supplier_id'])) {
+        try {
+            $restored = $client !== null && $this->addresses->unarchive($addressId, (int) $client['id'], (int) $client['supplier_id']);
+        } catch (\DomainException $e) {
+            return Json::error($response, 'invalid_delivery_address', $e->getMessage(), 422);
+        }
+        if (!$restored) {
             return Json::error($response, 'not_found', 'Dodací adresa nebyla nalezena.', 404);
         }
         $this->audit($request, 'client.delivery_address_restored', (int) $client['id'], $addressId);

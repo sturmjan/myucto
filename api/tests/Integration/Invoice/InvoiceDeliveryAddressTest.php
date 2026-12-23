@@ -423,6 +423,45 @@ final class InvoiceDeliveryAddressTest extends TestCase
 
     // ── fixtures ─────────────────────────────────────────────────────────────
 
+    /** Snapshot zapsaný konceptu předem (žádost o schválení) se při vystavení bere znovu z adresy. */
+    public function testIssueRefreshesSnapshotWrittenToDraftEarlier(): void
+    {
+        $id = (int) $this->create(['delivery_address_id' => $this->address['id']])['body']['id'];
+        $this->container->get(SnapshotBuilder::class)->storeDeliverySnapshot($id);
+        $this->addresses->update($this->address['id'], $this->clientId, $this->supplierId, ['city' => 'Zlín']);
+
+        $this->issue($id);
+
+        self::assertSame('Zlín', $this->repo->find($id)['delivery_address']['city']);
+    }
+
+    public function testImportedIssuedDocumentGetsSnapshotAfterAddressChange(): void
+    {
+        $id = (int) $this->create(['delivery_address_id' => $this->address['id']])['body']['id'];
+        $this->issue($id);
+        $second = $this->addresses->create($this->clientId, $this->supplierId, ['label' => 'Druhá', 'street' => 'Druhá 2', 'city' => 'Plzeň']);
+        // Stav po změně volby u převzatého dokladu: nová adresa, snapshot smazaný.
+        $this->db->pdo()->prepare('UPDATE invoices SET delivery_address_id = ?, delivery_snapshot = NULL WHERE id = ?')->execute([$second['id'], $id]);
+
+        $renderer = $this->container->get(InvoicePdfRenderer::class);
+        $renderer->fillDeliverySnapshot($id);
+        $this->addresses->update($second['id'], $this->clientId, $this->supplierId, ['city' => 'Zlín']);
+        $renderer->fillDeliverySnapshot($id);
+
+        self::assertSame('Plzeň', $this->repo->find($id)['delivery_address']['city'], 'Doplněný snapshot se už nepřepisuje.');
+    }
+
+    public function testRestoringArchivedAddressRespectsLimit(): void
+    {
+        $this->addresses->archive($this->address['id'], $this->clientId, $this->supplierId);
+        for ($i = 0; $i < ClientDeliveryAddressRepository::MAX_PER_CLIENT; $i++) {
+            $this->addresses->create($this->clientId, $this->supplierId, ['label' => "Stavba {$i}", 'city' => 'Brno']);
+        }
+
+        $this->expectException(\DomainException::class);
+        $this->addresses->unarchive($this->address['id'], $this->clientId, $this->supplierId);
+    }
+
     private function createClient(string $name): int
     {
         $pdo = $this->db->pdo();

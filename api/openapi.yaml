@@ -5769,7 +5769,7 @@ paths:
     post:
       tags: [Clients]
       summary: Přidá dodací adresu odběratele
-      description: Nejvýš 50 aktivních adres na odběratele. `is_default: true` zruší výchozí příznak ostatním adresám.
+      description: 'Nejvýš 50 aktivních adres na odběratele. `is_default: true` zruší výchozí příznak ostatním adresám.'
       requestBody:
         required: true
         content:
